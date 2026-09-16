@@ -252,6 +252,46 @@ local function buildWinScreen()
     sub.TextXAlignment = Enum.TextXAlignment.Center
 end
 
+local function buildEventBanner()
+    local gui = makeScreenGui("EventBanner", false)
+    gui.IgnoreGuiInset = false
+
+    local card = makeFrame(gui, "Card",
+        UDim2.new(0.5, -220, 0, 16),
+        UDim2.new(0, 440, 0, 70),
+        Color3.fromRGB(120, 40, 40), 0)
+    addCorner(card, 16)
+    addPadding(card, 12)
+
+    local title = makeLabel(card, "Title", "",
+        UDim2.new(0, 0, 0, 0),
+        UDim2.new(1, 0, 0.5, 0),
+        18, COLORS.text, FONTS.header)
+    title.TextXAlignment = Enum.TextXAlignment.Center
+
+    local subtitle = makeLabel(card, "Subtitle", "",
+        UDim2.new(0, 0, 0.5, 0),
+        UDim2.new(1, 0, 0.5, 0),
+        13, COLORS.subtext, FONTS.body)
+    subtitle.TextXAlignment = Enum.TextXAlignment.Center
+end
+
+local function buildBlackoutScreen()
+    local gui = makeScreenGui("BlackoutScreen", false)
+    gui.IgnoreGuiInset = false
+
+    local overlay = makeFrame(gui, "Overlay",
+        UDim2.new(0, 0, 0, 0),
+        UDim2.new(1, 0, 1, 0),
+        Color3.fromRGB(0, 0, 0), 0)
+
+    local hint = makeLabel(overlay, "Hint", "Find the generators and hold E to restore power...",
+        UDim2.new(0, 0, 0.9, 0),
+        UDim2.new(1, 0, 0.1, 0),
+        16, Color3.fromRGB(200, 200, 200), FONTS.body)
+    hint.TextXAlignment = Enum.TextXAlignment.Center
+end
+
 -- ─────────────────────────────────────────
 -- HUD COMPONENTS
 -- ─────────────────────────────────────────
@@ -383,6 +423,8 @@ function UIBuilder.build()
     buildCountdownScreen()
     buildWinScreen()
     buildHUD()
+    buildEventBanner()
+    buildBlackoutScreen()
     print("UIBuilder: all UI elements created")
 end
 

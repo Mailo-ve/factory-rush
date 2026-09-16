@@ -221,6 +221,95 @@ local function onQueueStatus(payload)
     end
 end
 
+local eventBannerThread = nil
+
+local function stopEventBannerTimer()
+    if eventBannerThread then
+        task.cancel(eventBannerThread)
+        eventBannerThread = nil
+    end
+end
+
+-- duration nil means "stays up until something explicitly hides it"
+local function showEventBanner(title : string, subtitle : string, color : Color3, duration : number?)
+    stopEventBannerTimer()
+
+    if ui.eventBannerCard then ui.eventBannerCard.BackgroundColor3 = color end
+    if ui.eventBannerTitle then ui.eventBannerTitle.Text = title end
+    if ui.eventBannerSubtitle then ui.eventBannerSubtitle.Text = subtitle end
+    if ui.eventBanner then ui.eventBanner.Enabled = true end
+
+    if duration then
+        eventBannerThread = task.delay(duration, function()
+            eventBannerThread = nil
+            if ui.eventBanner then ui.eventBanner.Enabled = false end
+        end)
+    end
+end
+
+local function hideEventBanner()
+    stopEventBannerTimer()
+    if ui.eventBanner then ui.eventBanner.Enabled = false end
+end
+
+local function showEventAnnouncement(eventName : string, description : string, countdown : number)
+    stopEventBannerTimer()
+    if ui.eventBannerCard then ui.eventBannerCard.BackgroundColor3 = Color3.fromRGB(120, 40, 40) end
+    if ui.eventBannerTitle then ui.eventBannerTitle.Text = eventName .. "!" end
+
+    eventBannerThread = task.spawn(function()
+        local remaining = countdown
+        while remaining > 0 do
+            if ui.eventBannerSubtitle then
+                ui.eventBannerSubtitle.Text = description .. " (" .. remaining .. "s)"
+            end
+            if ui.eventBanner then ui.eventBanner.Enabled = true end
+            task.wait(1)
+            remaining -= 1
+        end
+        eventBannerThread = nil
+        if ui.eventBanner then ui.eventBanner.Enabled = false end
+    end)
+end
+
+local function onWorldEvent(payload : {[string]: any})
+    local action = payload.action
+
+    if action == "EVENT_ANNOUNCE" then
+        showEventAnnouncement(payload.eventName, payload.description, payload.countdown)
+
+    elseif action == "BLACKOUT_START" then
+        if ui.blackoutScreen then ui.blackoutScreen.Enabled = true end
+
+    elseif action == "BLACKOUT_SUPPLY_FIXED" then
+        showEventBanner(
+            "Generator " .. payload.supply .. " Restored!",
+            payload.playerName .. " earned $25,000",
+            Color3.fromRGB(40, 110, 60), 4
+        )
+
+    elseif action == "BLACKOUT_END" then
+        if ui.blackoutScreen then ui.blackoutScreen.Enabled = false end
+        hideEventBanner()
+
+    elseif action == "FLOOR_IS_LAVA_START" then
+        showEventBanner("FLOOR IS LAVA",
+            "Stay off the ground — get to a pad or machine!",
+            Color3.fromRGB(150, 40, 20), nil)
+
+    elseif action == "FLOOR_IS_LAVA_END" then
+        hideEventBanner()
+
+    elseif action == "EVACUATION_START" then
+        showEventBanner("EVACUATE",
+            "Get to the marked safe zone now!",
+            Color3.fromRGB(150, 40, 20), nil)
+
+    elseif action == "EVACUATION_END" then
+        hideEventBanner()
+    end
+end
+
 -- Connects all RemoteEvent listeners
 local function connectEvents()
     -- EconomyEvent carries multiple actions in future
@@ -245,6 +334,8 @@ local function connectEvents()
             onStateChanged(payload)
         elseif payload.action == "GAME_WON" then
             onGameWon(payload)
+        else
+            onWorldEvent(payload)
         end
     end)
 
@@ -294,6 +385,13 @@ local function collectUIReferences()
     for i = 1, 8 do
         ui.standingsRows[i] = standingsList:WaitForChild("Row" .. i)
     end
+
+    ui.eventBanner         = playerGui:WaitForChild("EventBanner")
+    ui.eventBannerCard     = ui.eventBanner:WaitForChild("Card")
+    ui.eventBannerTitle    = ui.eventBannerCard:WaitForChild("Title")
+    ui.eventBannerSubtitle = ui.eventBannerCard:WaitForChild("Subtitle")
+
+    ui.blackoutScreen      = playerGui:WaitForChild("BlackoutScreen")
 
     -- StatsPanel
     local statsPanel            = hud:WaitForChild("StatsPanel")

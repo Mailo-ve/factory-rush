@@ -9,10 +9,10 @@ local ReplicatedStorage   = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Players              = game:GetService("Players")
 
-local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
-local MatchConfig  = require(ReplicatedStorage.Shared.Config.MatchConfig)
+local EventConfig   = require(ReplicatedStorage.Shared.Config.EventConfig)
+local MatchConfig   = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local PlotConfig    = require(ReplicatedStorage.Shared.Config.PlotConfig)
-local MatchEvent      = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
+local MatchEvent    = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
 
 local function getPadService()
     return require(ServerScriptService.Server.Services.PadService)

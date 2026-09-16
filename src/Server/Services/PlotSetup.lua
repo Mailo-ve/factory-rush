@@ -8,9 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlotConfig    = require(ReplicatedStorage.Shared.Config.PlotConfig)
 local MachineConfig = require(ReplicatedStorage.Shared.Config.MachineConfig)
-local PlotManager   = require(ServerScriptService.Server.Managers.PlotManager)
 
 local ServerScriptService = game:GetService("ServerScriptService")
+local PlotManager   = require(ServerScriptService.Server.Managers.PlotManager)
 
 local PlotSetup = {}
 
