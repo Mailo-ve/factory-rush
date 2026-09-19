@@ -90,6 +90,7 @@ local function createNode(
 
         getEconomyService().addMoney(player, payout)
         onCollected(node)
+        node:Destroy()
     end)
 
     node.Parent = workspace

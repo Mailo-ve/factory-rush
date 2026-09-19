@@ -276,21 +276,6 @@ local function buildEventBanner()
     subtitle.TextXAlignment = Enum.TextXAlignment.Center
 end
 
-local function buildBlackoutScreen()
-    local gui = makeScreenGui("BlackoutScreen", false)
-    gui.IgnoreGuiInset = false
-
-    local overlay = makeFrame(gui, "Overlay",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 1, 0),
-        Color3.fromRGB(0, 0, 0), 0)
-
-    local hint = makeLabel(overlay, "Hint", "Find the generators and hold E to restore power...",
-        UDim2.new(0, 0, 0.9, 0),
-        UDim2.new(1, 0, 0.1, 0),
-        16, Color3.fromRGB(200, 200, 200), FONTS.body)
-    hint.TextXAlignment = Enum.TextXAlignment.Center
-end
 
 -- ─────────────────────────────────────────
 -- HUD COMPONENTS
@@ -424,7 +409,6 @@ function UIBuilder.build()
     buildWinScreen()
     buildHUD()
     buildEventBanner()
-    buildBlackoutScreen()
     print("UIBuilder: all UI elements created")
 end
 

@@ -279,7 +279,12 @@ local function onWorldEvent(payload : {[string]: any})
         showEventAnnouncement(payload.eventName, payload.description, payload.countdown)
 
     elseif action == "BLACKOUT_START" then
-        if ui.blackoutScreen then ui.blackoutScreen.Enabled = true end
+        showEventBanner("Power Outage",
+            "Find the generators and hold E to restore power...",
+            Color3.fromRGB(70, 55, 20), nil)
+
+    elseif action == "BLACKOUT_END" then
+        hideEventBanner()
 
     elseif action == "BLACKOUT_SUPPLY_FIXED" then
         showEventBanner(
@@ -287,10 +292,6 @@ local function onWorldEvent(payload : {[string]: any})
             payload.playerName .. " earned $25,000",
             Color3.fromRGB(40, 110, 60), 4
         )
-
-    elseif action == "BLACKOUT_END" then
-        if ui.blackoutScreen then ui.blackoutScreen.Enabled = false end
-        hideEventBanner()
 
     elseif action == "FLOOR_IS_LAVA_START" then
         showEventBanner("FLOOR IS LAVA",
