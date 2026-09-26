@@ -101,20 +101,23 @@ end
 -- isWinner: true increments their savedWins before saving
 -- Called both during endMatch and when a player leaves mid-match
 local function cleanupPlayer(player : Player, isWinner : boolean)
-    -- Load their existing saved data
-    local data = DataService.loadPlayerData(player)
+    local PlayerDataService = require(ServerScriptService.Server.Services.PlayerDataService)
+    local data              = PlayerDataService.get(player)
 
-    -- Increment wins if this player won the match
-    if isWinner then
+    if data and isWinner then
         data.savedWins = (data.savedWins or 0) + 1
+        if data.savedWins % 5 == 0 then
+            getInventoryService().grantItem(player, "DisasterKey", 1)
+        end
     end
 
-    DataService.savePlayerData(player, data)
-    EconomyService.removePlayer(player)
+    if data then
+        PlayerDataService.save(player)
+    end
 
+    EconomyService.removePlayer(player)
     PadService.releaseAllPads(player)
     MachineSpawnService.removePlayer(player)
-
     MachineService.removePlayer(player)
     activePlayers[player.UserId] = nil
 end

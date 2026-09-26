@@ -72,6 +72,8 @@ end
 -- personally fixes both ends up with $50k total, naturally, with no
 -- extra bonus logic needed. Blackout ends the moment both are fixed,
 -- or after its full duration if nobody manages both in time.
+local Lighting = game:GetService("Lighting")
+
 local function applyBlackout(event)
     local supplyA = workspace:FindFirstChild("PowerSupplyA")
     local supplyB = workspace:FindFirstChild("PowerSupplyB")
@@ -79,6 +81,20 @@ local function applyBlackout(event)
     if not supplyA or not supplyB then
         warn("EventManager: PowerSupplyA/PowerSupplyB not found in workspace")
         return
+    end
+
+    local savedBrightness   = Lighting.Brightness
+    local savedAmbient       = Lighting.Ambient
+    local savedOutdoorAmbient = Lighting.OutdoorAmbient
+
+    Lighting.Brightness       = 0.05
+    Lighting.Ambient           = Color3.fromRGB(5, 5, 5)
+    Lighting.OutdoorAmbient     = Color3.fromRGB(5, 5, 5)
+
+    local function restoreLighting()
+        Lighting.Brightness      = savedBrightness
+        Lighting.Ambient          = savedAmbient
+        Lighting.OutdoorAmbient    = savedOutdoorAmbient
     end
 
     MatchEvent:FireAllClients({ action = "BLACKOUT_START" })
@@ -116,6 +132,7 @@ local function applyBlackout(event)
             fixedCount += 1
             if fixedCount >= 2 then
                 MatchEvent:FireAllClients({ action = "BLACKOUT_END" })
+                restoreLighting()
             end
         end)
         table.insert(connections, conn)
@@ -127,6 +144,7 @@ local function applyBlackout(event)
     task.delay(event.duration, function()
         if fixedCount < 2 then
             MatchEvent:FireAllClients({ action = "BLACKOUT_END" })
+            restoreLighting()
         end
         for _, conn in ipairs(connections) do
             conn:Disconnect()

@@ -69,9 +69,11 @@ end
 
 -- Returns a default data table for a brand new player
 -- Used when no saved data exists in the DataStore
-local function getDefaultData() : {savedWins : number}
+local function getDefaultData() : {savedWins : number, items : {[string]: number}, grantedPurchaseIds : {[string]: boolean}}
     return {
-        savedWins = 0,
+        savedWins           = 0,
+        items                = {},
+        grantedPurchaseIds    = {},
     }
 end
 
