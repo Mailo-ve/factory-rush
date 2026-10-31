@@ -6,6 +6,7 @@
 -- Exposes: initPlayer, removePlayer, get, save
 
 local ServerScriptService = game:GetService("ServerScriptService")
+local Players             = game:GetService("Players")
 
 local function getDataService()
     return require(ServerScriptService.Server.Services.DataService)
@@ -15,13 +16,34 @@ local PlayerDataService = {}
 
 local playerData = {}   -- [userId] = the full loaded data table
 
--- Loads a player's data once, at session start
+-- Loads a player's data once, at session start. Fills in any fields
+-- missing from data saved before those fields existed, so older saves
+-- (which only have savedWins) don't break newer systems
 function PlayerDataService.initPlayer(player : Player)
-    playerData[player.UserId] = getDataService().loadPlayerData(player)
+    local data = getDataService().loadPlayerData(player)
+
+    data.savedWins          = data.savedWins or 0
+    data.items               = data.items or {}
+    data.grantedPurchaseIds   = data.grantedPurchaseIds or {}
+
+    playerData[player.UserId] = data
 end
 
+-- Removal is delayed slightly on purpose: other systems (MatchManager's
+-- cleanup) also react to a player leaving and still need to read this
+-- data. Roblox doesn't guarantee which PlayerRemoving handler runs
+-- first, so rather than depend on ordering, this waits a moment.
+-- The identity check stops a fast rejoin from having its fresh data
+-- wiped by the old session's delayed removal.
 function PlayerDataService.removePlayer(player : Player)
-    playerData[player.UserId] = nil
+    local userId = player.UserId
+    local data    = playerData[userId]
+
+    task.delay(2, function()
+        if playerData[userId] == data then
+            playerData[userId] = nil
+        end
+    end)
 end
 
 -- Returns the player's full in-memory data table. Callers mutate it
@@ -36,6 +58,23 @@ function PlayerDataService.save(player : Player)
     local data = playerData[player.UserId]
     if data then
         getDataService().savePlayerData(player, data)
+    end
+end
+
+-- Hooks into the player lifecycle. Call once, at server boot.
+function PlayerDataService.init()
+    Players.PlayerAdded:Connect(function(player)
+        PlayerDataService.initPlayer(player)
+    end)
+
+    Players.PlayerRemoving:Connect(function(player)
+        PlayerDataService.save(player)
+        PlayerDataService.removePlayer(player)
+    end)
+
+    -- Anyone already connected before this ran
+    for _, player in ipairs(Players:GetPlayers()) do
+        task.spawn(PlayerDataService.initPlayer, player)
     end
 end
 

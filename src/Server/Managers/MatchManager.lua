@@ -1,4 +1,4 @@
--- MatchManager.lua
+         -- MatchManager.lua
 -- Owns: GameState machine and full match lifecycle
 -- Exposes: init
 -- Coordinates: EconomyService, MachineService, DataService,
@@ -54,6 +54,14 @@ local function getActivePlayerCount() : number
     return count
 end
 
+local function getInventoryService()
+    return require(ServerScriptService.Server.Services.InventoryService)
+end
+
+local function getKeyMachineService()
+    return require(ServerScriptService.Server.Services.KeyMachineService)
+end
+
 -- Returns a snapshot of activePlayers as an array
 -- Snapshot is important: we iterate this while modifying activePlayers,
 -- so we need a stable copy that won't change mid-loop
@@ -102,7 +110,7 @@ end
 -- Called both during endMatch and when a player leaves mid-match
 local function cleanupPlayer(player : Player, isWinner : boolean)
     local PlayerDataService = require(ServerScriptService.Server.Services.PlayerDataService)
-    local data              = PlayerDataService.get(player)
+    local data                  = PlayerDataService.get(player)
 
     if data and isWinner then
         data.savedWins = (data.savedWins or 0) + 1
@@ -119,6 +127,7 @@ local function cleanupPlayer(player : Player, isWinner : boolean)
     PadService.releaseAllPads(player)
     MachineSpawnService.removePlayer(player)
     MachineService.removePlayer(player)
+    getKeyMachineService().removePlayer(player)
     activePlayers[player.UserId] = nil
 end
 
@@ -197,6 +206,7 @@ local function startMatch(players : {Player})
         if plotModel then
             PlotSetup.teleportPlayerToPlot(player, plotModel)
             MachineSpawnService.initPlayer(player, plotModel)
+            getKeyMachineService().setupForPlayer(player, plotModel)
         end
 
         EconomyService.initPlayer(player)

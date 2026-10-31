@@ -35,6 +35,7 @@ ensureRemoteEvent(remoteEvents, "EconomyEvent")
 ensureRemoteEvent(remoteEvents, "MatchEvent")
 ensureRemoteEvent(remoteEvents, "LeaderboardEvent")
 ensureRemoteEvent(remoteEvents, "QueueEvent")
+ensureRemoteEvent(remoteEvents, "NotifyEvent")
 
 print("RemoteEventSetup: all RemoteEvents ready")
 

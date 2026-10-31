@@ -12,6 +12,7 @@ local UIConfig          = require(ReplicatedStorage.Shared.Config.UIConfig)
 local EconomyEvent      = ReplicatedStorage.Shared.RemoteEvents.EconomyEvent
 local LeaderboardEvent  = ReplicatedStorage.Shared.RemoteEvents.LeaderboardEvent
 local MatchEvent        = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
+local NotifyEvent       = ReplicatedStorage.Shared.RemoteEvents.NotifyEvent
 
 local QueueEvent = ReplicatedStorage.Shared.RemoteEvents.QueueEvent
 
@@ -289,7 +290,7 @@ local function onWorldEvent(payload : {[string]: any})
     elseif action == "BLACKOUT_SUPPLY_FIXED" then
         showEventBanner(
             "Generator " .. payload.supply .. " Restored!",
-            payload.playerName .. " earned $25,000",
+            payload.playerName .. " earned" .. payload.rewardText,
             Color3.fromRGB(40, 110, 60), 4
         )
 
@@ -309,6 +310,34 @@ local function onWorldEvent(payload : {[string]: any})
     elseif action == "EVACUATION_END" then
         hideEventBanner()
     end
+end
+
+local NOTICE_STYLES = {
+    error = { background = Color3.fromRGB(235, 225, 225), text = Color3.fromRGB(150, 20, 20) },
+    info  = { background = Color3.fromRGB(45, 45, 60),     text = Color3.fromRGB(230, 230, 240) },
+}
+
+local noticeThread = nil
+
+local function onNotify(payload)
+    if not payload or not payload.text then return end
+
+    local style = NOTICE_STYLES[payload.kind] or NOTICE_STYLES.info
+
+    if noticeThread then
+        task.cancel(noticeThread)
+        noticeThread = nil
+    end
+
+    ui.noticeCard.BackgroundColor3 = style.background
+    ui.noticeLabel.TextColor3       = style.text
+    ui.noticeLabel.Text               = payload.text
+    ui.noticeToast.Enabled             = true
+
+    noticeThread = task.delay(payload.duration or 2.5, function()
+        noticeThread = nil
+        ui.noticeToast.Enabled = false
+    end)
 end
 
 -- Connects all RemoteEvent listeners
@@ -341,6 +370,7 @@ local function connectEvents()
     end)
 
     QueueEvent.OnClientEvent:Connect(onQueueStatus)
+    NotifyEvent.OnClientEvent:Connect(onNotify)
 
 end
 
@@ -406,6 +436,10 @@ local function collectUIReferences()
     ui.statsCloseButton.Activated:Connect(function()
         UIService.hideStatsPanel()
     end)
+
+    ui.noticeToast = playerGui:WaitForChild("NoticeToast")
+    ui.noticeCard   = ui.noticeToast:WaitForChild("Card")
+    ui.noticeLabel   = ui.noticeCard:WaitForChild("Label")
 
 end
 

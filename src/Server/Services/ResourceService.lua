@@ -174,14 +174,12 @@ function ResourceService.stopSpawning()
     surgeNodes = {}
 end
 
--- Spawns one node at every marked ResourceSpawnPoint simultaneously,
--- all clearing themselves automatically after `duration` seconds.
--- Used by the ResourceSurge world event — independent of the normal
--- one-node-at-a-time loop, which keeps running unaffected alongside it.
-function ResourceService.startSurge(duration : number)
+-- Spawns one node at every marked ResourceSpawnPoint. Timing is
+-- EventManager's job; call endSurge when the event finishes.
+function ResourceService.beginSurge()
     local points = getSpawnPoints()
     if #points == 0 then
-        warn("ResourceService.startSurge: no ResourceSpawnPoints found in workspace")
+        warn("ResourceService.beginSurge: no ResourceSpawnPoints found in workspace")
         return
     end
 
@@ -196,15 +194,15 @@ function ResourceService.startSurge(duration : number)
         end)
         table.insert(surgeNodes, node)
     end
+end
 
-    task.delay(duration, function()
-        for _, node in ipairs(surgeNodes) do
-            if node.Parent then
-                node:Destroy()
-            end
+function ResourceService.endSurge()
+    for _, node in ipairs(surgeNodes) do
+        if node.Parent then
+            node:Destroy()
         end
-        surgeNodes = {}
-    end)
+    end
+    surgeNodes = {}
 end
 
 return ResourceService

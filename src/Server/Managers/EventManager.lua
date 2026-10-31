@@ -1,18 +1,24 @@
 -- EventManager.lua
--- Owns: the recurring mid-match event timer, announcing each event,
---       and dispatching its effect to the service that owns it
--- Exposes: startEvents, stopEvents
--- Does not: implement machine/economy logic itself — delegates to
---           PadService/ResourceService/EconomyService as needed
+-- Owns: the mid-match event timer, announcing events, and tracking
+--       which events are currently active
+-- Exposes: startEvents, stopEvents, triggerRandomEvent, triggerEvent
+-- Different event types overlap freely. Re-triggering an event that is
+-- already active EXTENDS it by its duration instead of starting a second
+-- copy (two Blackouts would corrupt the lighting restore).
+-- Each handler has: start(instance, event)  — return false to abort
+--                   tick(instance)           — optional, runs every TICK_INTERVAL
+--                   stop(instance, forced)   — optional; forced = match ended
+-- Events with duration 0 are instantaneous: start runs and nothing is tracked.
 
 local ReplicatedStorage   = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Players              = game:GetService("Players")
+local Lighting             = game:GetService("Lighting")
 
-local EventConfig   = require(ReplicatedStorage.Shared.Config.EventConfig)
-local MatchConfig   = require(ReplicatedStorage.Shared.Config.MatchConfig)
+local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
+local MatchConfig  = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local PlotConfig    = require(ReplicatedStorage.Shared.Config.PlotConfig)
-local MatchEvent    = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
+local MatchEvent      = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
 
 local function getPadService()
     return require(ServerScriptService.Server.Services.PadService)
@@ -32,11 +38,35 @@ end
 
 local EventManager = {}
 
-local eventThread = nil
+local TICK_INTERVAL = 0.25
+
+local activeEvents   = {}   -- [eventId] = instance
+local pendingThreads  = {}   -- announcement countdowns still waiting to fire
+local timerThread      = nil
+local heartbeatThread   = nil
+local running            = false
+
+local endInstance  -- forward declaration, assigned below
 
 -- ─────────────────────────────────────────
 -- SHARED HELPERS
 -- ─────────────────────────────────────────
+
+local function formatMoney(amount : number) : string
+    local formatted = tostring(amount):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    return (formatted:gsub("^,", ""))
+end
+
+local function getMatchPlayers() : {Player}
+    local MatchManager = getMatchManager()
+    local result         = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if MatchManager.isPlayerInMatch(player) then
+            table.insert(result, player)
+        end
+    end
+    return result
+end
 
 -- True if the player is standing directly on the Platform part
 -- specifically — pads and machines don't count, by design
@@ -48,8 +78,8 @@ local function isPlayerOnPlatform(player : Player) : boolean
     if not rootPart then return false end
 
     local params = RaycastParams.new()
-    params.FilterType                 = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances  = { character }
+    params.FilterType                = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { character }
 
     local result = workspace:Raycast(rootPart.Position, Vector3.new(0, -10, 0), params)
     return result ~= nil and result.Instance.Name == "Platform"
@@ -59,207 +89,330 @@ end
 -- EVENT HANDLERS
 -- ─────────────────────────────────────────
 
-local function applyAllMachinesBreak()
-    getPadService().breakAllActiveMachines()
-end
+local EVENT_HANDLERS = {}
 
-local function applyResourceSurge(event)
-    getResourceService().startSurge(event.duration)
-end
+EVENT_HANDLERS.AllMachinesBreak = {
+    start = function()
+        getPadService().breakAllActiveMachines()
+    end,
+}
 
--- Two generators, placed in Studio as PowerSupplyA / PowerSupplyB.
--- Fixing either one pays $25k to whoever fixed it; a player who
--- personally fixes both ends up with $50k total, naturally, with no
--- extra bonus logic needed. Blackout ends the moment both are fixed,
--- or after its full duration if nobody manages both in time.
-local Lighting = game:GetService("Lighting")
+EVENT_HANDLERS.ResourceSurge = {
+    start = function()
+        getResourceService().beginSurge()
+    end,
+    stop = function()
+        getResourceService().endSurge()
+    end,
+}
 
-local function applyBlackout(event)
-    local supplyA = workspace:FindFirstChild("PowerSupplyA")
-    local supplyB = workspace:FindFirstChild("PowerSupplyB")
+-- Two generators (PowerSupplyA / PowerSupplyB) in Studio. Fixing either
+-- pays the fixer; one player fixing both naturally earns double.
+-- Ends early the moment both are fixed.
+EVENT_HANDLERS.Blackout = {
+    start = function(instance, event)
+        local supplyA = workspace:FindFirstChild("PowerSupplyA")
+        local supplyB = workspace:FindFirstChild("PowerSupplyB")
 
-    if not supplyA or not supplyB then
-        warn("EventManager: PowerSupplyA/PowerSupplyB not found in workspace")
-        return
-    end
-
-    local savedBrightness   = Lighting.Brightness
-    local savedAmbient       = Lighting.Ambient
-    local savedOutdoorAmbient = Lighting.OutdoorAmbient
-
-    Lighting.Brightness       = 0.05
-    Lighting.Ambient           = Color3.fromRGB(5, 5, 5)
-    Lighting.OutdoorAmbient     = Color3.fromRGB(5, 5, 5)
-
-    local function restoreLighting()
-        Lighting.Brightness      = savedBrightness
-        Lighting.Ambient          = savedAmbient
-        Lighting.OutdoorAmbient    = savedOutdoorAmbient
-    end
-
-    MatchEvent:FireAllClients({ action = "BLACKOUT_START" })
-
-    local EconomyService = getEconomyService()
-    local fixedCount      = 0
-    local connections      = {}
-
-    local function connectSupply(supply : Instance, key : string)
-        local prompt = supply:FindFirstChildOfClass("ProximityPrompt")
-        if not prompt then
-            prompt = Instance.new("ProximityPrompt")
-            prompt.Parent = supply
+        if not supplyA or not supplyB then
+            warn("EventManager: PowerSupplyA/PowerSupplyB not found in workspace")
+            return false
         end
-        prompt.ActionText            = "Restore Power"
-        prompt.ObjectText            = "Generator " .. key
-        prompt.HoldDuration           = 3
-        prompt.MaxActivationDistance  = PlotConfig.PROMPT_DISTANCE
-        prompt.Enabled                 = true
 
-        local claimed = false
-        local conn
-        conn = prompt.Triggered:Connect(function(player : Player)
-            if claimed then return end
-            claimed = true
-            prompt.Enabled = false
+        local data = instance.data
+        data.savedBrightness     = Lighting.Brightness
+        data.savedAmbient         = Lighting.Ambient
+        data.savedOutdoorAmbient   = Lighting.OutdoorAmbient
+        data.fixedCount             = 0
+        data.connections             = {}
+        data.prompts                  = {}
 
-            EconomyService.addMoney(player, 25000)
-            MatchEvent:FireAllClients({
-                action     = "BLACKOUT_SUPPLY_FIXED",
-                playerName = player.DisplayName,
-                supply     = key,
-            })
+        Lighting.Brightness     = 0.05
+        Lighting.Ambient         = Color3.fromRGB(5, 5, 5)
+        Lighting.OutdoorAmbient   = Color3.fromRGB(5, 5, 5)
 
-            fixedCount += 1
-            if fixedCount >= 2 then
-                MatchEvent:FireAllClients({ action = "BLACKOUT_END" })
-                restoreLighting()
+        MatchEvent:FireAllClients({ action = "BLACKOUT_START" })
+
+        local EconomyService = getEconomyService()
+
+        local function connectGenerator(supply : Instance, key : string)
+            local prompt = supply:FindFirstChildOfClass("ProximityPrompt")
+            if not prompt then
+                prompt = Instance.new("ProximityPrompt")
+                prompt.Parent = supply
             end
-        end)
-        table.insert(connections, conn)
-    end
+            prompt.ActionText            = "Restore Power"
+            prompt.ObjectText            = "Generator " .. key
+            prompt.HoldDuration           = event.generatorHoldDuration
+            prompt.MaxActivationDistance  = PlotConfig.PROMPT_DISTANCE
+            prompt.RequiresLineOfSight     = false
+            prompt.Enabled                  = true
+            table.insert(data.prompts, prompt)
 
-    connectSupply(supplyA, "A")
-    connectSupply(supplyB, "B")
+            local claimed = false
+            local connection = prompt.Triggered:Connect(function(player : Player)
+                if claimed then return end
+                claimed = true
+                prompt.Enabled = false
 
-    task.delay(event.duration, function()
-        if fixedCount < 2 then
-            MatchEvent:FireAllClients({ action = "BLACKOUT_END" })
-            restoreLighting()
+                EconomyService.addMoney(player, event.generatorReward)
+                MatchEvent:FireAllClients({
+                    action     = "BLACKOUT_SUPPLY_FIXED",
+                    playerName = player.DisplayName,
+                    supply     = key,
+                    rewardText = "$" .. formatMoney(event.generatorReward),
+                })
+
+                data.fixedCount += 1
+                if data.fixedCount >= 2 then
+                    endInstance(instance, false)
+                end
+            end)
+            table.insert(data.connections, connection)
         end
-        for _, conn in ipairs(connections) do
-            conn:Disconnect()
+
+        connectGenerator(supplyA, "A")
+        connectGenerator(supplyB, "B")
+    end,
+
+    stop = function(instance)
+        local data = instance.data
+
+        Lighting.Brightness     = data.savedBrightness
+        Lighting.Ambient         = data.savedAmbient
+        Lighting.OutdoorAmbient   = data.savedOutdoorAmbient
+
+        for _, connection in ipairs(data.connections) do
+            connection:Disconnect()
         end
-    end)
-end
+        for _, prompt in ipairs(data.prompts) do
+            prompt.Enabled = false
+        end
 
--- The countdown itself already happened before this runs (see
--- startEvents below) — the instant this fires, touching Platform kills
-local function applyFloorIsLava(event)
-    local MatchManager = getMatchManager()
-    local PlotSetup      = getPlotSetup()
+        MatchEvent:FireAllClients({ action = "BLACKOUT_END" })
+    end,
+}
 
-    MatchEvent:FireAllClients({ action = "FLOOR_IS_LAVA_START" })
+-- Touching Platform kills instantly. Respawning puts you back on the
+-- platform, so a killed player gets a short grace period afterwards
+-- (respawn time + event.respawnGrace) to reach a pad or machine.
+EVENT_HANDLERS.FloorIsLava = {
+    start = function(instance)
+        instance.data.immuneUntil = {}
+        MatchEvent:FireAllClients({ action = "FLOOR_IS_LAVA_START" })
+    end,
 
-    local endTime = os.clock() + event.duration
+    tick = function(instance)
+        local PlotSetup   = getPlotSetup()
+        local immuneUntil  = instance.data.immuneUntil
+        local now            = os.clock()
 
-    task.spawn(function()
-        while os.clock() < endTime do
-            for _, player in ipairs(Players:GetPlayers()) do
-                if MatchManager.isPlayerInMatch(player) and isPlayerOnPlatform(player) then
+        for _, player in ipairs(getMatchPlayers()) do
+            local protectedUntil = immuneUntil[player.UserId]
+            if (not protectedUntil or now >= protectedUntil) and isPlayerOnPlatform(player) then
+                immuneUntil[player.UserId] = now + Players.RespawnTime + instance.event.respawnGrace
+                PlotSetup.killAndRespawnAtPlot(player)
+            end
+        end
+    end,
+
+    stop = function()
+        MatchEvent:FireAllClients({ action = "FLOOR_IS_LAVA_END" })
+    end,
+}
+
+-- Unlike Floor Is Lava, this only checks once, at the deadline — you
+-- have the whole duration to reach the safe zone. If the match ends
+-- first (forced), nobody is punished.
+EVENT_HANDLERS.FactoryEvacuation = {
+    start = function(instance)
+        local safeZone = workspace:FindFirstChild("SafeZone")
+        if not safeZone then
+            warn("EventManager: no SafeZone found in workspace")
+            return false
+        end
+
+        instance.data.safeZone = safeZone
+        instance.data.radius    = math.max(safeZone.Size.X, safeZone.Size.Z) / 2
+
+        MatchEvent:FireAllClients({ action = "EVACUATION_START" })
+    end,
+
+    stop = function(instance, forced)
+        MatchEvent:FireAllClients({ action = "EVACUATION_END" })
+        if forced then return end
+
+        local safeZone = instance.data.safeZone
+        local radius    = instance.data.radius
+        local PlotSetup  = getPlotSetup()
+
+        for _, player in ipairs(getMatchPlayers()) do
+            local character = player.Character
+            local rootPart    = character and character:FindFirstChild("HumanoidRootPart")
+
+            if rootPart then
+                local offset = rootPart.Position - safeZone.Position
+                if Vector2.new(offset.X, offset.Z).Magnitude > radius then
                     PlotSetup.killAndRespawnAtPlot(player)
                 end
             end
-            task.wait(0.3)
         end
-        MatchEvent:FireAllClients({ action = "FLOOR_IS_LAVA_END" })
-    end)
-end
+    end,
+}
 
--- Unlike Floor Is Lava, this only checks once, at the deadline — you
--- have the full duration to travel to the safe zone, not instant danger
-local function applyFactoryEvacuation(event)
-    local MatchManager = getMatchManager()
-    local PlotSetup      = getPlotSetup()
+-- ─────────────────────────────────────────
+-- ACTIVATION / LIFECYCLE
+-- ─────────────────────────────────────────
 
-    local safeZone = workspace:FindFirstChild("SafeZone")
-    if not safeZone then
-        warn("EventManager: no SafeZone found in workspace")
+local function activateEvent(event)
+    local handler = EVENT_HANDLERS[event.id]
+    if not handler then
+        warn("EventManager: no handler registered for event id: " .. event.id)
         return
     end
 
-    MatchEvent:FireAllClients({ action = "EVACUATION_START" })
+    -- Instantaneous: run it, nothing to track or extend
+    if event.duration <= 0 then
+        handler.start(nil, event)
+        return
+    end
 
-    local radius = math.max(safeZone.Size.X, safeZone.Size.Z) / 2
+    -- Already active: add the new duration on top of what's left
+    local existing = activeEvents[event.id]
+    if existing then
+        existing.endTime += event.duration
+        return
+    end
 
-    task.delay(event.duration, function()
-        for _, player in ipairs(Players:GetPlayers()) do
-            if MatchManager.isPlayerInMatch(player) then
-                local character = player.Character
-                local rootPart    = character and character:FindFirstChild("HumanoidRootPart")
+    local instance = {
+        id      = event.id,
+        event   = event,
+        endTime = os.clock() + event.duration,
+        data    = {},
+    }
+    activeEvents[event.id] = instance
 
-                if rootPart then
-                    local distance = (rootPart.Position - safeZone.Position).Magnitude
-                    if distance > radius then
-                        PlotSetup.killAndRespawnAtPlot(player)
-                    end
+    if handler.start(instance, event) == false then
+        activeEvents[event.id] = nil
+    end
+end
+
+function endInstance(instance, forced)
+    if activeEvents[instance.id] ~= instance then return end
+    activeEvents[instance.id] = nil
+
+    local handler = EVENT_HANDLERS[instance.id]
+    if handler and handler.stop then
+        handler.stop(instance, forced)
+    end
+end
+
+local function heartbeat()
+    while true do
+        task.wait(TICK_INTERVAL)
+
+        local now = os.clock()
+        for id, instance in pairs(activeEvents) do
+            if now >= instance.endTime then
+                endInstance(instance, false)
+            else
+                local handler = EVENT_HANDLERS[id]
+                if handler and handler.tick then
+                    handler.tick(instance)
                 end
             end
         end
-        MatchEvent:FireAllClients({ action = "EVACUATION_END" })
-    end)
+    end
 end
 
-local EVENT_HANDLERS = {
-    AllMachinesBreak  = applyAllMachinesBreak,
-    ResourceSurge     = applyResourceSurge,
-    Blackout          = applyBlackout,
-    FloorIsLava       = applyFloorIsLava,
-    FactoryEvacuation = applyFactoryEvacuation,
-}
+-- Every event follows the same announce → wait → activate flow, whether
+-- the timer or a player's key started it
+local function announceAndActivate(event)
+    MatchEvent:FireAllClients({
+        action      = "EVENT_ANNOUNCE",
+        eventName   = event.name,
+        description = event.description,
+        countdown   = MatchConfig.EVENT_WARNING_DURATION,
+    })
+
+    local thread
+    thread = task.spawn(function()
+        task.wait(MatchConfig.EVENT_WARNING_DURATION)
+        pendingThreads[thread] = nil
+        activateEvent(event)
+    end)
+    pendingThreads[thread] = true
+end
 
 -- ─────────────────────────────────────────
 -- PUBLIC API
 -- ─────────────────────────────────────────
 
--- Starts the recurring event timer. Every event follows the same
--- announce → wait → apply flow, so no individual event needs its own
--- countdown logic — Floor Is Lava's "5 second warning" IS this.
+-- Starts the recurring event timer and the active-event heartbeat
+-- Called by MatchManager when a match starts
 function EventManager.startEvents()
-    if eventThread then
+    if running then
         warn("EventManager.startEvents: already running, ignoring")
         return
     end
+    running = true
 
-    eventThread = task.spawn(function()
+    heartbeatThread = task.spawn(heartbeat)
+
+    timerThread = task.spawn(function()
         while true do
             task.wait(MatchConfig.EVENT_INTERVAL)
-
-            local event = EventConfig[math.random(1, #EventConfig)]
-
-            MatchEvent:FireAllClients({
-                action      = "EVENT_ANNOUNCE",
-                eventName   = event.name,
-                description = event.description,
-                countdown   = MatchConfig.EVENT_WARNING_DURATION,
-            })
-
-            task.wait(MatchConfig.EVENT_WARNING_DURATION)
-
-            local handler = EVENT_HANDLERS[event.id]
-            if handler then
-                handler(event)
-            else
-                warn("EventManager: no handler registered for event id: " .. event.id)
-            end
+            EventManager.triggerRandomEvent()
         end
     end)
 end
 
+-- Called by MatchManager when a match ends. Cancels pending
+-- announcements and force-ends anything still active so nothing
+-- (like Blackout's darkness) outlives the match.
 function EventManager.stopEvents()
-    if eventThread then
-        task.cancel(eventThread)
-        eventThread = nil
+    running = false
+
+    if timerThread then
+        task.cancel(timerThread)
+        timerThread = nil
     end
+    if heartbeatThread then
+        task.cancel(heartbeatThread)
+        heartbeatThread = nil
+    end
+
+    for thread in pairs(pendingThreads) do
+        task.cancel(thread)
+    end
+    pendingThreads = {}
+
+    for _, instance in pairs(activeEvents) do
+        endInstance(instance, true)
+    end
+end
+
+-- Triggers one specific event by id. Returns false if events aren't
+-- running or the id is unknown. Used by keys for specific events.
+function EventManager.triggerEvent(eventId : string) : boolean
+    if not running then return false end
+
+    for _, event in ipairs(EventConfig) do
+        if event.id == eventId then
+            announceAndActivate(event)
+            return true
+        end
+    end
+
+    warn("EventManager.triggerEvent: unknown event id: " .. tostring(eventId))
+    return false
+end
+
+-- Triggers a random event from the pool, same as the timer does
+function EventManager.triggerRandomEvent() : boolean
+    if not running then return false end
+    announceAndActivate(EventConfig[math.random(1, #EventConfig)])
+    return true
 end
 
 return EventManager

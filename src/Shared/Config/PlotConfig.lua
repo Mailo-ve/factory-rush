@@ -40,6 +40,8 @@ return {
     -- transitioning to ACTIVE
     -- Set to 0 for instant builds during early testing
     CONSTRUCTION_DURATION = 1.5,    -- seconds
+    
+    KEY_MACHINE_HOLD_DURATION = 1.5,
 
     -- ── ProximityPrompt settings ──────────────────────────────────────────
     PROMPT_DISTANCE = 8,            -- studs, how close player must be

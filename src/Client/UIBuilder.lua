@@ -125,6 +125,23 @@ local function addListLayout(frame, direction, padding)
     layout.Parent               = frame
 end
 
+local function buildNoticeToast()
+    local gui = makeScreenGui("NoticeToast", false)
+    gui.IgnoreGuiInset = false
+
+    local card = makeFrame(gui, "Card",
+        UDim2.new(0.5, -170, 0.78, 0),
+        UDim2.new(0, 340, 0, 46),
+        Color3.fromRGB(235, 225, 225), 0)
+    addCorner(card, 12)
+
+    local label = makeLabel(card, "Label", "",
+        UDim2.new(0, 0, 0, 0),
+        UDim2.new(1, 0, 1, 0),
+        18, Color3.fromRGB(150, 20, 20), FONTS.header)
+    label.TextXAlignment = Enum.TextXAlignment.Center
+end
+
 -- ─────────────────────────────────────────
 -- WAITING SCREEN
 -- ─────────────────────────────────────────
@@ -409,6 +426,7 @@ function UIBuilder.build()
     buildWinScreen()
     buildHUD()
     buildEventBanner()
+    buildNoticeToast()
     print("UIBuilder: all UI elements created")
 end
 

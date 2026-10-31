@@ -20,6 +20,10 @@ local EconomyEventHandler   = require(ServerScriptService.Server.Network.Economy
 
 local QueueManager          = require(ServerScriptService.Server.Managers.QueueManager)
 
+local PlayerDataService     = require(ServerScriptService.Server.Services.PlayerDataService)
+local PurchaseService       = require(ServerScriptService.Server.Services.PurchaseService)
+local KeyMachineService     = require(ServerScriptService.Server.Services.KeyMachineService)
+
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
 -- Requiring them here would bypass that lifecycle and cause errors
@@ -34,6 +38,12 @@ local QueueManager          = require(ServerScriptService.Server.Managers.QueueM
 MachineEventHandler.init()
 MatchEventHandler.init()
 EconomyEventHandler.init()
+
+-- Player data and purchases first — anything that reacts to a player
+-- joining can then rely on their data being loaded (or loading)
+PlayerDataService.init()
+PurchaseService.init()
+KeyMachineService.init()
 
 -- MatchManager last — starts listening for players joining
 -- By this point all listeners are connected and ready
