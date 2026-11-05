@@ -5,7 +5,7 @@
 
 return {
     {
-        productId    = 0,  -- paste the Asset ID from the Creator Hub
+        productId    = 3728418720,  -- paste the Asset ID from the Creator Hub
         name          = "Disaster Key",
         grantType      = "item",
         grantValue      = "DisasterKey",
