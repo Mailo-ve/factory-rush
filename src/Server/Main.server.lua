@@ -23,6 +23,7 @@ local QueueManager          = require(ServerScriptService.Server.Managers.QueueM
 local PlayerDataService     = require(ServerScriptService.Server.Services.PlayerDataService)
 local PurchaseService       = require(ServerScriptService.Server.Services.PurchaseService)
 local KeyMachineService     = require(ServerScriptService.Server.Services.KeyMachineService)
+local ShopService           = require(ServerScriptService.Server.Services.ShopService)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -44,6 +45,7 @@ EconomyEventHandler.init()
 PlayerDataService.init()
 PurchaseService.init()
 KeyMachineService.init()
+ShopService.init()
 
 -- MatchManager last — starts listening for players joining
 -- By this point all listeners are connected and ready

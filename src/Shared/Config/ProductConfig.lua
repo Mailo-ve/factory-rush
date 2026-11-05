@@ -5,10 +5,11 @@
 
 return {
     {
-        productId    = 0,  -- REPLACE with the real ID once created on Roblox's site
+        productId    = 0,  -- paste the Asset ID from the Creator Hub
         name          = "Disaster Key",
         grantType      = "item",
         grantValue      = "DisasterKey",
         grantAmount      = 1,
+        vendorPart        = "KeyVendor",  -- a Part inside workspace.Lobby
     },
 }
