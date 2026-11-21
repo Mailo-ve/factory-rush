@@ -10,17 +10,25 @@
       5. Ctrl+Z undoes a whole run in one step.
 
     LAYOUT (u = east/west from lobby centre, v = north/south; -v is north)
-      Plaza 104 x 94 inside a 140 x 130 footprint.
-      North row : NW corner block | leaderboards (2) | casino (roulette, shuttered)
-      South row : hangout corner | cosmetics (shuttered) | KEYS (live) | spare (shuttered) | corner block
-      West/East : end blocks with a short tunnel and an iron arch exit each
-      Centre    : Tesla coil. Queue gate east of it. Spawn west of it.
+      Plaza 124 x 108 inside a 160 x 144 footprint. Buildings kept low so it feels open.
+      West      : Spawn, facing east. The PLAY / queue gate is a few steps in front of it,
+                  so the first thing a player sees and reaches is the match queue.
+      Centre    : Tesla coil.
+      Kiosks    : standalone booths around the coil, one accent colour each.
+                  NW KEYS (live, purple)      NE LUCKY ROULETTE (gold, coming soon)
+                  SW COSMETICS (pink, soon)   SE COMING SOON (gray, spare slot)
+      North     : two freestanding leaderboards (blue) between the NW and NE kiosks.
+      NE corner : fire-pit hangout with benches.
+      West/East : end blocks with an iron arch exit each. Gritty props (wrecks, rubble,
+                  sandbags, fires) live out on the streets, not in the plaza.
       Slot markers for future features: Workspace.LobbyScenery.Slots
 
     WHAT IT TOUCHES
       Creates : Workspace.LobbyScenery, plus a few Lighting objects tagged "LobbyScenery"
-      Moves   : Lobby.Spawn, Lobby.QueueArea, Lobby.KeyVendor (X/Z only; height and
-                rotation kept). KeyVendor is created if missing.
+      Moves   : Lobby.Spawn (X/Z, height kept, turned to face the queue gate),
+                Lobby.QueueArea (X/Z only; height and rotation kept),
+                Lobby.KeyVendor (placed inside the KEYS kiosk, long side along the
+                counter, resting on the kiosk floor). KeyVendor is created if missing.
       Changes : Spawn look (hides star decal), Lighting properties, Baseplate look.
       Never deletes anything it did not create.
 ]]
@@ -29,7 +37,7 @@
 -- CONFIG (edit and re-run)
 ----------------------------------------------------------------------
 local CONFIG = {
-    CENTER_X = 360,          -- lobby centre. West edge = 290, east edge = 430.
+    CENTER_X = 360,          -- lobby centre. West edge = 280, east edge = 440.
     CENTER_Z = 0,            -- centred on the field's long axis so the west street meets the fence
     FLOOR_Y = 0.5,           -- height of the walking surface
     SEED = 11,               -- change for a different rubble / window layout
@@ -45,11 +53,14 @@ local CONFIG = {
 local CX, CZ, FY = CONFIG.CENTER_X, CONFIG.CENTER_Z, CONFIG.FLOOR_Y
 
 -- footprint constants
-local HU, HV = 70, 65     -- half extents of the lobby (140 x 130)
-local NS_FRONT = 47       -- |v| of the north/south building fronts
-local EW_FRONT = 52       -- |u| of the end-block fronts
+local HU, HV = 80, 72     -- half extents of the lobby (160 x 144)
+local NS_FRONT = 54       -- |v| of the north/south building fronts
+local EW_FRONT = 62       -- |u| of the end-block fronts
 local DEPTH = 18          -- building depth
-local ROAD_HALF = 9       -- half width of the main road / exit gaps
+local ROAD_HALF = 12      -- half width of the main road / exit gaps
+-- building heights: kept low so the plaza feels open, not walled in
+local ROW_H_MIN, ROW_H_MAX, ROW_H_DROP = 22, 28, 6
+local END_H_MIN, END_H_MAX, END_H_DROP = 18, 24, 5
 
 local Lighting = game:GetService("Lighting")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
@@ -91,6 +102,9 @@ local C = {
     green     = Color3.fromRGB(90, 255, 150),
     purple    = Color3.fromRGB(190, 120, 255),
     gold      = Color3.fromRGB(255, 206, 90),
+    pink      = Color3.fromRGB(255, 120, 200),
+    blue      = Color3.fromRGB(90, 210, 255),
+    spareGray = Color3.fromRGB(170, 176, 188),
     cream     = Color3.fromRGB(190, 185, 160),
     shutter   = Color3.fromRGB(96, 100, 106),
     far       = Color3.fromRGB(34, 38, 48),
@@ -349,24 +363,6 @@ local function bench(parent, u, v, yaw)
     return m
 end
 
-local function cart(parent, u, v, yaw)
-    local m = model(parent, "MarketCart")
-    local base = CFrame.new(CX + u, FY, CZ + v) * CFrame.Angles(0, yaw, 0)
-    boxCF(m, "Bed", base * CFrame.new(0, 2.2, 0), Vector3.new(6, 0.5, 3.4), C.wood, Enum.Material.Wood)
-    for _, s in ipairs({ -1, 1 }) do
-        boxCF(m, "Side", base * CFrame.new(0, 3.0, s * 1.6), Vector3.new(6, 1.2, 0.2), C.wood, Enum.Material.Wood)
-        local wheel = boxCF(m, "Wheel", base * CFrame.new(0, 1.3, s * 1.9) * CFrame.Angles(0, math.pi / 2, 0),
-            Vector3.new(0.4, 2.6, 2.6), C.darkMetal, Enum.Material.Metal)
-        wheel.Shape = Enum.PartType.Cylinder
-    end
-    boxCF(m, "Handle", base * CFrame.new(-4.2, 2.6, 0), Vector3.new(3, 0.3, 0.3), C.darkMetal, Enum.Material.Metal)
-    boxCF(m, "Canopy", base * CFrame.new(0, 5.4, 0) * CFrame.Angles(0, 0, 0.12), Vector3.new(6.6, 0.25, 4.4), Color3.fromRGB(96, 52, 44), Enum.Material.Fabric)
-    for _, d in ipairs({ { -2.8, -1.8 }, { 2.8, -1.8 }, { -2.8, 1.8 }, { 2.8, 1.8 } }) do
-        boxCF(m, "CanopyPole", base * CFrame.new(d[1], 3.8, d[2]), Vector3.new(0.25, 3.2, 0.25), C.darkMetal, Enum.Material.Metal)
-    end
-    return m
-end
-
 local function wreck(parent, u, v, yaw)
     local m = model(parent, "WreckedCar")
     local base = CFrame.new(CX + u, FY, CZ + v) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0.05, 0, 0.06)
@@ -519,16 +515,17 @@ local function buildArches(parent)
     for _, su in ipairs({ -1, 1 }) do
         local u = su * (HU - 2)
         local arch = model(f, "ExitArch")
+        local postV = ROAD_HALF - 0.4
         for _, sv in ipairs({ -1, 1 }) do
-            box(arch, "Post", u, sv * 8.6, 0, 1.6, 16, 1.6, C.rustDark, Enum.Material.Metal)
-            box(arch, "PostFoot", u, sv * 8.6, 0, 2.6, 1.2, 2.6, C.darkMetal, Enum.Material.Metal)
+            box(arch, "Post", u, sv * postV, 0, 1.6, 16, 1.6, C.rustDark, Enum.Material.Metal)
+            box(arch, "PostFoot", u, sv * postV, 0, 2.6, 1.2, 2.6, C.darkMetal, Enum.Material.Metal)
         end
-        box(arch, "TopBeam", u, 0, 15.2, 2, 2, 19.6, C.rustDark, Enum.Material.Metal)
-        box(arch, "LowBeam", u, 0, 12.4, 1.2, 0.8, 17.6, C.rustDark, Enum.Material.Metal)
-        for k = -3, 3 do
-            noCollide(box(arch, "Strut", u, k * 2.4, 13.2, 0.6, 2, 0.6, C.rustDark, Enum.Material.Metal))
+        box(arch, "TopBeam", u, 0, 15.2, 2, 2, postV * 2 + 2.4, C.rustDark, Enum.Material.Metal)
+        box(arch, "LowBeam", u, 0, 12.4, 1.2, 0.8, postV * 2 + 0.4, C.rustDark, Enum.Material.Metal)
+        for k = -4, 4 do
+            noCollide(box(arch, "Strut", u, k * 2.5, 13.2, 0.6, 2, 0.6, C.rustDark, Enum.Material.Metal))
         end
-        local sign = noCollide(box(arch, "ExitSign", u, 0, 11.2, 0.4, 1.2, 8, C.soot, Enum.Material.Metal))
+        local sign = noCollide(box(arch, "ExitSign", u, 0, 11.2, 0.4, 1.2, 10, C.soot, Enum.Material.Metal))
         signText(sign, Enum.NormalId.Left, "OPEN CITY", C.warm, Color3.fromRGB(24, 24, 28), 800, 120)
         signText(sign, Enum.NormalId.Right, "OPEN CITY", C.warm, Color3.fromRGB(24, 24, 28), 800, 120)
     end
@@ -643,11 +640,26 @@ end
 ----------------------------------------------------------------------
 -- ZONES: queue gate, spawn ring, shop slots, casino, hangout, boards
 ----------------------------------------------------------------------
-local QUEUE_U, QUEUE_V = 26, 0
-local SPAWN_U, SPAWN_V = -36, 0
-local SLOT_COSMETICS_U, SLOT_KEYS_U, SLOT_SPARE_U = -24, 0, 24
-local VENDOR_V = NS_FRONT - 1.8
-local ROULETTE_U, ROULETTE_V = 36, -30
+-- Spawn and queue sit together on the west side: a new player spawns facing
+-- east and the PLAY gate is the first thing in front of them.
+local SPAWN_U, SPAWN_V = -52, 0
+local QUEUE_U, QUEUE_V = -32, 0
+
+-- kiosk centres (u, v). North kiosks face south, south kiosks face north,
+-- so every booth opens toward the main road.
+local KIOSK_KEYS      = { -22, -32 }
+local KIOSK_ROULETTE  = { 34, -32 }
+local KIOSK_COSMETICS = { -22, 32 }
+local KIOSK_SPARE     = { 34, 32 }
+local KIOSK_W, KIOSK_D = 12, 10   -- booth footprint
+local KIOSK_FLOOR = 0.8           -- height of the booth floor above the plaza
+local KIOSK_MARK_Z = -9.5         -- "stand here" circle, in booth-local z (front is -z)
+
+-- leaderboards: freestanding, between the north kiosks
+local BOARD_V = -40
+local BOARD_WINS_U, BOARD_MONEY_U = 0, 16
+
+local HANGOUT_U, HANGOUT_V = 52, -40
 
 local function slotMarker(slots, name, u, v)
     local p = invisibleBox(slots, name, u, v, 0, 6, 0.2, 6)
@@ -656,25 +668,41 @@ local function slotMarker(slots, name, u, v)
     return p
 end
 
+-- The queue gate is an arch players walk through west -> east, so its signs
+-- face the spawn (west, the Left face) and the plaza (east, the Right face).
 local function buildQueueGate(parent)
     local g = model(parent, "QueueGate")
-    for _, du in ipairs({ -5, 5 }) do
-        box(g, "Post", QUEUE_U + du, QUEUE_V, 0, 1.2, 12, 1.2, C.darkMetal, Enum.Material.Metal)
-        box(g, "PostFoot", QUEUE_U + du, QUEUE_V, 0, 2.2, 0.8, 2.2, C.rustDark, Enum.Material.Metal)
+    for _, dv in ipairs({ -7, 7 }) do
+        box(g, "Post", QUEUE_U, QUEUE_V + dv, 0, 1.4, 16, 1.4, C.darkMetal, Enum.Material.Metal)
+        box(g, "PostFoot", QUEUE_U, QUEUE_V + dv, 0, 2.4, 0.8, 2.4, C.rustDark, Enum.Material.Metal)
     end
-    local sign = box(g, "Header", QUEUE_U, QUEUE_V, 10.8, 11, 2.4, 0.6, C.soot, Enum.Material.Metal)
-    signText(sign, Enum.NormalId.Front, "MATCH QUEUE", C.green, Color3.fromRGB(14, 20, 16), 1100, 240)
-    signText(sign, Enum.NormalId.Back, "MATCH QUEUE", C.green, Color3.fromRGB(14, 20, 16), 1100, 240)
-    local strip = noCollide(box(g, "NeonStrip", QUEUE_U, QUEUE_V, 10.4, 10, 0.3, 0.3, C.green, Enum.Material.Neon))
-    addLight(strip, 22, 1.0, C.green)
+    local bg = Color3.fromRGB(14, 20, 16)
+    local header = box(g, "Header", QUEUE_U, QUEUE_V, 12.6, 0.8, 3.6, 15.4, C.soot, Enum.Material.Metal)
+    signText(header, Enum.NormalId.Left, "PLAY", C.green, bg, 1540, 360)
+    signText(header, Enum.NormalId.Right, "PLAY", C.green, bg, 1540, 360)
+    local sub = box(g, "SubHeader", QUEUE_U, QUEUE_V, 10.9, 0.6, 1.5, 13, C.soot, Enum.Material.Metal)
+    signText(sub, Enum.NormalId.Left, "JOIN MATCH QUEUE", Color3.fromRGB(200, 255, 220), bg, 1300, 150)
+    signText(sub, Enum.NormalId.Right, "JOIN MATCH QUEUE", Color3.fromRGB(200, 255, 220), bg, 1300, 150)
+    local strip = noCollide(box(g, "NeonStrip", QUEUE_U, QUEUE_V, 16.3, 1, 0.35, 15.6, C.green, Enum.Material.Neon))
+    addLight(strip, 30, 1.4, C.green)
+
+    -- glowing pad under the arch, where the QueueArea part sits
+    local pad = noCollide(box(g, "QueuePad", QUEUE_U, QUEUE_V, 0.15, 8, 0.1, 12, Color3.fromRGB(20, 34, 26), Enum.Material.DiamondPlate))
+    pad.CanQuery = false
     local function line(du, dv, sx, sz)
-        local p = noCollide(box(g, "FloorLine", QUEUE_U + du, QUEUE_V + dv, 0.15, sx, 0.05, sz, C.green, Enum.Material.Neon))
+        local p = noCollide(box(g, "FloorLine", QUEUE_U + du, QUEUE_V + dv, 0.25, sx, 0.05, sz, C.green, Enum.Material.Neon))
         p.Transparency = 0.35
+        return p
     end
-    line(0, -2.5, 10, 0.3)
-    line(0, 2.5, 10, 0.3)
-    line(-5, 0, 0.3, 5)
-    line(5, 0, 0.3, 5)
+    line(-4, 0, 0.3, 12)
+    line(4, 0, 0.3, 12)
+    line(0, -6, 8, 0.3)
+    line(0, 6, 8, 0.3)
+    -- short guide path from the spawn ring to the pad
+    local pathU0, pathU1 = SPAWN_U + 6.5, QUEUE_U - 4
+    for _, dv in ipairs({ -2.5, 2.5 }) do
+        line((pathU0 + pathU1) / 2 - QUEUE_U, dv, pathU1 - pathU0, 0.3)
+    end
     return g
 end
 
@@ -687,92 +715,99 @@ local function buildSpawnRing(parent)
     return r
 end
 
--- A shop slot on the south row: awning + either a live vendor or a shutter
-local function buildShopSlot(parent, slots, u, slotName, title, subtitle, live)
-    local s = model(parent, slotName)
-    local face = NS_FRONT
-    -- awning against the building face
-    local cf = CFrame.new(CX + u, FY + 10, CZ + face - 3.2) * CFrame.Angles(-0.25, 0, 0)
-    boxCF(s, "Awning", cf, Vector3.new(14, 0.4, 6), Color3.fromRGB(110, 44, 44), Enum.Material.Fabric)
-    for _, du in ipairs({ -6, 6 }) do
-        box(s, "AwningPost", u + du, face - 6, 0.6, 0.5, 9.4, 0.5, C.darkMetal, Enum.Material.Metal)
-    end
-    local signBg = live and Color3.fromRGB(20, 14, 26) or Color3.fromRGB(22, 22, 26)
-    local signCol = live and C.purple or C.warm
-    local sign = box(s, "ShopSign", u, face - 0.6, 11.6, 12, 2.6, 0.5, C.soot, Enum.Material.Metal)
-    signText(sign, Enum.NormalId.Front, title, signCol, signBg, 1200, 260)
-    if live then
-        local trim = noCollide(box(s, "VendorTrim", u, VENDOR_V - 1.7, 3.2, 4.4, 0.25, 0.2, C.purple, Enum.Material.Neon))
-        addLight(trim, 20, 1.2, C.purple)
-    else
-        -- shuttered front: corrugated panel + ridges + notice
-        local sh = box(s, "Shutter", u, face - 0.5, 0.6, 12, 8.4, 0.5, C.shutter, Enum.Material.CorrodedMetal)
-        signText(sh, Enum.NormalId.Front, subtitle, Color3.fromRGB(220, 200, 150), Color3.fromRGB(70, 72, 78), 1200, 840)
-        for k = 1, 6 do
-            noCollide(box(s, "ShutterRib", u, face - 0.85, 0.6 + k * 1.2, 12, 0.18, 0.15, C.darkMetal, Enum.Material.Metal))
-        end
-    end
-    slotMarker(slots, "Slot_" .. slotName, u, face - 4)
-    return s
+-- Booth-local frame. Local -Z is the booth's front; it always faces the main
+-- road (north booths turn around to face south).
+local function kioskFrame(u, v)
+    local yaw = (v < 0) and math.pi or 0
+    return CFrame.new(CX + u, FY, CZ + v) * CFrame.Angles(0, yaw, 0)
 end
 
-local function buildCasino(parent, slots)
-    local c = model(parent, "Casino")
-    local face = -NS_FRONT
-    local u = ROULETTE_U
-    -- shuttered double door
-    local sh = box(c, "Shutter", u, face + 0.5, 0, 16, 9, 0.5, C.shutter, Enum.Material.CorrodedMetal)
-    signText(sh, Enum.NormalId.Back, "COMING SOON", Color3.fromRGB(220, 200, 150), Color3.fromRGB(70, 72, 78), 1600, 900)
-    for k = 1, 7 do
-        noCollide(box(c, "ShutterRib", u, face + 0.85, k * 1.1, 16, 0.18, 0.15, C.darkMetal, Enum.Material.Metal))
+-- box in booth-local coordinates: (x, z) on the floor plan, y0 = bottom height
+local function kbox(parent, name, cf, x, y0, z, sx, sy, sz, color, mat)
+    return boxCF(parent, name, cf * CFrame.new(x, y0 + sy / 2, z), Vector3.new(sx, sy, sz), color, mat)
+end
+
+-- A standalone kiosk: floor, walls, counter, roof, a big two-sided sign and a
+-- glowing "stand here" circle in front. Unfinished features get a shutter.
+-- Returns the model and the booth frame (used to place the KeyVendor).
+local function buildKiosk(parent, slots, name, pos, title, accent, live, shutterText)
+    local k = model(parent, name)
+    local cf = kioskFrame(pos[1], pos[2])
+    local W, D, F = KIOSK_W, KIOSK_D, KIOSK_FLOOR
+    local dark = accent:Lerp(Color3.new(0, 0, 0), 0.65)
+    local signBg = accent:Lerp(Color3.new(0, 0, 0), 0.88)
+
+    kbox(k, "Floor", cf, 0, 0, 0, W, F, D, C.darkMetal, Enum.Material.DiamondPlate)
+    noCollide(kbox(k, "FloorTrim", cf, 0, F, -D / 2 + 0.15, W, 0.15, 0.3, accent, Enum.Material.Neon))
+    kbox(k, "BackWall", cf, 0, F, D / 2 - 0.3, W, 9, 0.6, C.soot, Enum.Material.Metal)
+    for _, sx in ipairs({ -1, 1 }) do
+        kbox(k, "SideWall", cf, sx * (W / 2 - 0.3), F, 0, 0.6, 9, D - 0.6, C.darkMetal, Enum.Material.Metal)
     end
-    -- marquee
-    local mq = box(c, "Marquee", u, face + 1.0, 10.6, 20, 3.6, 1, Color3.fromRGB(28, 16, 34), Enum.Material.Metal)
-    signText(mq, Enum.NormalId.Back, "LUCKY ROULETTE", C.gold, Color3.fromRGB(28, 16, 34), 2000, 360)
-    for k = 0, 9 do
-        local bulb = noCollide(box(c, "Bulb", u - 9 + k * 2, face + 1.6, 10.4, 0.7, 0.7, 0.7, C.gold, Enum.Material.Neon))
-        bulb.Transparency = 0.2
+    kbox(k, "Counter", cf, 0, F, -D / 2 + 1.4, W - 1.2, 2.8, 1.4, C.wood, Enum.Material.Wood)
+    local trim = noCollide(kbox(k, "CounterTrim", cf, 0, F + 2.8, -D / 2 + 0.75, W - 1.2, 0.2, 0.3, accent, Enum.Material.Neon))
+    addLight(trim, 18, 1.2, accent)
+    kbox(k, "Roof", cf, 0, F + 9, -0.3, W + 1.4, 0.6, D + 1, dark, Enum.Material.Metal)
+    noCollide(kbox(k, "RoofTrim", cf, 0, F + 8.8, -D / 2 - 0.8, W + 1.6, 0.35, 0.35, accent, Enum.Material.Neon))
+
+    -- sign on the roof, readable from the front and the back
+    local sign = kbox(k, "Sign", cf, 0, F + 9.6, -1, W, 3.6, 0.6, C.soot, Enum.Material.Metal)
+    signText(sign, Enum.NormalId.Front, title, accent, signBg, 1200, 360)
+    signText(sign, Enum.NormalId.Back, title, accent, signBg, 1200, 360)
+    addLight(sign, 26, 1.4, accent)
+
+    if not live then
+        local sh = kbox(k, "Shutter", cf, 0, F + 2.8, -D / 2 + 1.4, W - 1.2, 6.2, 0.3, C.shutter, Enum.Material.CorrodedMetal)
+        signText(sh, Enum.NormalId.Front, shutterText, Color3.fromRGB(220, 200, 150), Color3.fromRGB(70, 72, 78), 1080, 620)
+        for r = 1, 4 do
+            noCollide(kbox(k, "ShutterRib", cf, 0, F + 2.8 + r * 1.2, -D / 2 + 1.15, W - 1.2, 0.15, 0.12, C.darkMetal, Enum.Material.Metal))
+        end
     end
-    addLight(mq, 28, 1.2, Color3.fromRGB(255, 200, 120))
-    -- forecourt dais for the future roulette
-    cyl(c, "Dais", ROULETTE_U, ROULETTE_V, 0, 18, 0.6, Color3.fromRGB(40, 36, 44), Enum.Material.Concrete)
-    local ring = noCollide(cyl(c, "DaisRing", ROULETTE_U, ROULETTE_V, 0.62, 16, 0.08, C.purple, Enum.Material.Neon))
-    ring.Transparency = 0.3
-    cyl(c, "DaisCore", ROULETTE_U, ROULETTE_V, 0.62, 13, 0.1, Color3.fromRGB(28, 16, 34), Enum.Material.DiamondPlate)
-    slotMarker(slots, "Slot_Roulette", ROULETTE_U, ROULETTE_V)
-    return c
+
+    -- "stand here" circle in front of the counter
+    local markCF = cf * CFrame.new(0, 0.05, KIOSK_MARK_Z)
+    local ring = boxCF(k, "StandRing", markCF * CFrame.Angles(0, 0, math.pi / 2), Vector3.new(0.08, 7, 7), accent, Enum.Material.Neon)
+    ring.Shape = Enum.PartType.Cylinder
+    ring.Transparency = 0.5
+    noCollide(ring)
+    ring.CanQuery = false
+
+    slotMarker(slots, "Slot_" .. name, markCF.Position.X - CX, markCF.Position.Z - CZ)
+    return k, cf
 end
 
 local function buildHangout(parent)
     local h = model(parent, "Hangout")
-    local cu, cv = -38, 30
+    local cu, cv = HANGOUT_U, HANGOUT_V
     cyl(h, "FirePit", cu, cv, 0, 4, 2.6, C.rust, Enum.Material.CorrodedMetal)
     fireOn(h, "PitFire", cu, cv, 2.6, 6)
     bench(h, cu, cv - 7, 0)
     bench(h, cu, cv + 7, math.pi)
     bench(h, cu - 8, cv, math.pi / 2)
     bench(h, cu + 8, cv, -math.pi / 2)
-    crates(h, cu + 10, cv - 6, 0.4)
-    -- billboard on the corner building
-    local bb = box(h, "Billboard", -44, NS_FRONT - 0.6, 12, 14, 8, 0.6, Color3.fromRGB(30, 26, 24), Enum.Material.Metal)
-    signText(bb, Enum.NormalId.Front, "FACTORY\nRUSH", Color3.fromRGB(214, 112, 52), Color3.fromRGB(30, 26, 24), 1400, 800)
+    -- billboard on the north building behind the hangout (faces south, the Back face)
+    local bb = box(h, "Billboard", cu, -NS_FRONT + 0.6, 8, 14, 8, 0.6, Color3.fromRGB(30, 26, 24), Enum.Material.Metal)
+    signText(bb, Enum.NormalId.Back, "FACTORY\nRUSH", Color3.fromRGB(214, 112, 52), Color3.fromRGB(30, 26, 24), 1400, 800)
     return h
 end
 
+-- Freestanding leaderboard on two posts, at eye level, facing south (Back face).
 local function buildBoard(parent, name, u, title)
-    local y0 = 12
-    local v = -NS_FRONT + 0.9
-    local board = box(parent, name, u, v, y0, 14, 8, 0.8, Color3.fromRGB(16, 20, 26), Enum.Material.Metal)
-    signText(board, Enum.NormalId.Back, title .. "\n(coming soon)", Color3.fromRGB(90, 210, 255),
-        Color3.fromRGB(12, 16, 22), 1400, 800)
-    local blue = Color3.fromRGB(90, 210, 255)
-    local function edge(du, dy, sx, sy)
-        noCollide(box(parent, name .. "Frame", u + du, v + 0.1, y0 + dy, sx, sy, 1, blue, Enum.Material.Neon))
+    local v = BOARD_V
+    local y0 = 4
+    local m = model(parent, name .. "Stand")
+    for _, du in ipairs({ -5.4, 5.4 }) do
+        box(m, "Post", u + du, v - 0.7, 0, 0.8, 12, 0.8, C.darkMetal, Enum.Material.Metal)
     end
-    edge(0, 8, 14.8, 0.4)
-    edge(0, -0.4, 14.8, 0.4)
-    edge(-7.2, 0, 0.4, 8)
-    edge(7.2, 0, 0.4, 8)
+    local board = box(parent, name, u, v, y0, 12, 7, 0.6, Color3.fromRGB(16, 20, 26), Enum.Material.Metal)
+    signText(board, Enum.NormalId.Back, title .. "\n(coming soon)", C.blue, Color3.fromRGB(12, 16, 22), 1200, 700)
+    addLight(board, 20, 1.0, C.blue)
+    local function edge(du, dy, sx, sy)
+        noCollide(box(m, "Frame", u + du, v + 0.1, y0 + dy, sx, sy, 0.8, C.blue, Enum.Material.Neon))
+    end
+    edge(0, 7, 12.8, 0.4)
+    edge(0, -0.4, 12.8, 0.4)
+    edge(-6.2, 0, 0.4, 7)
+    edge(6.2, 0, 0.4, 7)
     return board
 end
 
@@ -937,15 +972,47 @@ local function restyleSpawn(inst)
     note("Spawn: hid " .. hidden .. " decal(s), dark metal look (a ring was added around it)")
 end
 
-local function createVendor(parent)
-    local p = Instance.new("Part")
-    p.Name = "KeyVendor"
-    p.Anchored = true
-    p.Size = Vector3.new(5, 7, 3)
-    p.Position = Vector3.new(CX + SLOT_KEYS_U, FY + 0.6 + 3.5, CZ + VENDOR_V)
-    p.Color = Color3.fromRGB(40, 36, 50)
-    p.Material = Enum.Material.Metal
-    p.Parent = parent
+-- Spawn: move it and turn it to face east, toward the queue gate. Players are
+-- placed using the spawn's CFrame, so they face the way the spawn faces.
+local function placeSpawn()
+    local lobby = workspace:FindFirstChild("Lobby")
+    local sp = lobby and lobby:FindFirstChild("Spawn")
+    if not (sp and sp:IsA("BasePart")) then
+        note("Spawn: NOT FOUND in Workspace.Lobby - left alone")
+        return nil
+    end
+    local pos = Vector3.new(CX + SPAWN_U, sp.Position.Y, CZ + SPAWN_V)
+    sp.CFrame = CFrame.lookAt(pos, pos + Vector3.new(1, 0, 0))
+    note("Spawn: moved to x=" .. pos.X .. ", z=" .. pos.Z .. ", turned to face the queue gate (east)")
+    return sp
+end
+
+-- KeyVendor: sits inside the KEYS kiosk behind the counter, long side along
+-- the counter, resting on the kiosk floor. Created if missing.
+local function placeVendor(kioskCF)
+    local lobby = workspace:FindFirstChild("Lobby")
+    local p = lobby and lobby:FindFirstChild("KeyVendor", true)
+    local created = false
+    if not p then
+        p = Instance.new("Part")
+        p.Name = "KeyVendor"
+        p.Anchored = true
+        p.Size = Vector3.new(9, 5, 4)
+        p.Color = Color3.fromRGB(40, 36, 50)
+        p.Material = Enum.Material.Metal
+        p.Parent = lobby or ROOT
+        created = true
+    end
+    if not p:IsA("BasePart") then
+        note("KeyVendor: is not a Part - left alone")
+        return p
+    end
+    local turn = (p.Size.Z > p.Size.X) and CFrame.Angles(0, math.pi / 2, 0) or CFrame.new()
+    local depth = math.min(p.Size.X, p.Size.Z)
+    local backInner = KIOSK_D / 2 - 0.6
+    p.CFrame = kioskCF * CFrame.new(0, KIOSK_FLOOR + p.Size.Y / 2, backInner - depth / 2 - 0.2) * turn
+    note("KeyVendor: " .. (created and "created and " or "") .. "placed inside the KEYS kiosk at x="
+        .. string.format("%.1f", p.Position.X) .. ", z=" .. string.format("%.1f", p.Position.Z))
     return p
 end
 
@@ -972,19 +1039,22 @@ local function build()
     local slots = folder(ROOT, "Slots")
 
     -- north row (-v) and south row (+v)
-    local northRow = { { -70, -44 }, { -40, -14 }, { -10, 22 }, { 26, 70 } }
-    local southRow = { { -70, -37 }, { -34, -14 }, { -10, 10 }, { 14, 34 }, { 38, 70 } }
+    local northRow = { { -80, -50 }, { -46, -14 }, { -10, 22 }, { 26, 80 } }
+    local southRow = { { -80, -46 }, { -42, -14 }, { -10, 14 }, { 18, 46 }, { 50, 80 } }
     for i, r in ipairs(northRow) do
-        building(bld, "NorthBuilding" .. i, "x", -1, r[1], r[2], NS_FRONT, rng:NextInteger(32, 40), 10)
+        building(bld, "NorthBuilding" .. i, "x", -1, r[1], r[2], NS_FRONT, rng:NextInteger(ROW_H_MIN, ROW_H_MAX), ROW_H_DROP)
     end
     for i, r in ipairs(southRow) do
-        building(bld, "SouthBuilding" .. i, "x", 1, r[1], r[2], NS_FRONT, rng:NextInteger(32, 40), 10)
+        building(bld, "SouthBuilding" .. i, "x", 1, r[1], r[2], NS_FRONT, rng:NextInteger(ROW_H_MIN, ROW_H_MAX), ROW_H_DROP)
     end
 
-    -- end blocks: u = -/+ (52..70); v ranges either side of the exit gap
-    local ends = { { -1, -47, -ROAD_HALF }, { -1, ROAD_HALF, 47 }, { 1, -47, -ROAD_HALF }, { 1, ROAD_HALF, 47 } }
+    -- end blocks: u = -/+ (EW_FRONT..HU); v ranges either side of the exit gap
+    local ends = {
+        { -1, -NS_FRONT, -ROAD_HALF }, { -1, ROAD_HALF, NS_FRONT },
+        { 1, -NS_FRONT, -ROAD_HALF }, { 1, ROAD_HALF, NS_FRONT },
+    }
     for i, e in ipairs(ends) do
-        building(bld, "EndBlock" .. i, "z", e[1], e[2], e[3], EW_FRONT, rng:NextInteger(24, 30), 6)
+        building(bld, "EndBlock" .. i, "z", e[1], e[2], e[3], EW_FRONT, rng:NextInteger(END_H_MIN, END_H_MAX), END_H_DROP)
     end
 
     -- fill the alleys between buildings with rubble + invisible barriers
@@ -1003,66 +1073,58 @@ local function build()
     fillGaps(southRow, 1)
 
     -- chimneys rise out of the corner buildings
-    chimney(props, -64, -56)
-    chimney(props, 64, -56)
-    chimney(props, -64, 56)
-    chimney(props, 64, 56)
+    -- chimneys rise out of the corner buildings
+    local chU, chV = HU - 8, NS_FRONT + DEPTH / 2
+    chimney(props, -chU, -chV)
+    chimney(props, chU, -chV)
+    chimney(props, -chU, chV)
+    chimney(props, chU, chV)
 
     buildArches(ROOT)
     buildTesla(ROOT)
     buildQueueGate(ROOT)
     buildSpawnRing(ROOT)
 
-    -- shop row (south): cosmetics (shuttered), keys (live), spare (shuttered)
-    buildShopSlot(ROOT, slots, SLOT_COSMETICS_U, "Cosmetics", "COSMETICS", "COSMETICS\nCOMING SOON", false)
-    buildShopSlot(ROOT, slots, SLOT_KEYS_U, "Keys", "KEYS", "", true)
-    buildShopSlot(ROOT, slots, SLOT_SPARE_U, "Spare", "COMING SOON", "COMING\nSOON", false)
-    buildCasino(ROOT, slots)
+    -- kiosks around the coil, one accent colour each
+    local _, keysCF = buildKiosk(ROOT, slots, "Keys", KIOSK_KEYS, "KEYS", C.purple, true, nil)
+    buildKiosk(ROOT, slots, "Roulette", KIOSK_ROULETTE, "LUCKY ROULETTE", C.gold, false, "ROULETTE\nCOMING SOON")
+    buildKiosk(ROOT, slots, "Cosmetics", KIOSK_COSMETICS, "COSMETICS", C.pink, false, "COSMETICS\nCOMING SOON")
+    buildKiosk(ROOT, slots, "Spare", KIOSK_SPARE, "COMING SOON", C.spareGray, false, "COMING\nSOON")
     buildHangout(ROOT)
 
-    buildBoard(boards, "LeaderboardWins", -27, "TOP WINS")
-    buildBoard(boards, "LeaderboardMoney", 6, "TOP MONEY")
+    buildBoard(boards, "LeaderboardWins", BOARD_WINS_U, "TOP WINS")
+    buildBoard(boards, "LeaderboardMoney", BOARD_MONEY_U, "TOP MONEY")
 
-    -- lamps: plaza, tunnels, streets
+    -- lamps: along the plaza road, at the exits, and down both streets
     local lamps = {
-        { -48, -34 }, { -50, 22 }, { 48, -24 }, { 48, 34 }, { -18, -34 }, { 18, -34 }, { -18, 34 }, { 18, 34 },
-        { -62, 12 }, { -62, -12 }, { 62, 12 }, { 62, -12 },
-        { -90, -11.5 }, { -114, 11.5 }, { -138, -11.5 }, { -148, 14 }, { -148, -14 },
-        { 90, 11.5 }, { 112, -11.5 },
+        { -14, -16 }, { -14, 16 }, { 20, -16 }, { 20, 16 }, { 50, -16 }, { 50, 16 },
+        { -58, -15 }, { -58, 15 }, { 58, -15 }, { 58, 15 },
+        { -100, -11.5 }, { -124, 11.5 }, { -146, -14 }, { -146, 14 },
+        { 100, 11.5 }, { 124, -11.5 },
     }
     for _, l in ipairs(lamps) do
         lamp(props, l[1], l[2])
     end
 
-    -- burning barrels around the plaza
-    local barrels = { { -38, -22 }, { 46, -14 }, { -20, 26 }, { 40, 26 }, { 0, -36 }, { 0, 20 } }
-    for _, b in ipairs(barrels) do
-        barrel(props, b[1], b[2], true)
-    end
-    barrel(props, -50, -30, false)
-    barrel(props, 48, 32, false)
-    barrel(props, -122, 11.5, true)
+    -- a few small touches in the plaza corners, away from the walking paths
+    crates(props, -56, 46, 0.3)
+    barrel(props, -50, 47, false)
+    crates(props, 56, 46, -0.4)
+    barrel(props, 50, 47, false)
 
-    -- market carts for a lived-in plaza
-    cart(props, -16, -26, 0.3)
-    cart(props, 12, -28, -0.3)
-    cart(props, 16, 25, 0.5)
-    cart(props, -12, 29, -0.4)
-
-    -- sandbags at the tunnel mouths, crates in corners
-    sandbags(props, -56, -11, 0.2)
-    sandbags(props, -56, 11, -0.2)
-    sandbags(props, 56, -11, -0.2)
-    sandbags(props, 56, 11, 0.2)
-    crates(props, -46, -40, 0.3)
-    crates(props, 46, 40, -0.4)
-    crates(props, 16, -40, 0.8)
-
-    -- wrecks and rubble on the streets
-    wreck(props, -96, -4, 0.35)
-    wreck(props, 96, 4, -0.25)
-    rubble(props, -126, 12, 4, 8, 3)
-    rubble(props, 118, -12, 4, 8, 3)
+    -- the gritty stuff lives out on the streets for people who explore
+    sandbags(props, -88, -11, 0.1)
+    sandbags(props, -88, 11, -0.1)
+    sandbags(props, 88, -11, -0.1)
+    sandbags(props, 88, 11, 0.1)
+    wreck(props, -106, -4, 0.35)
+    wreck(props, 108, 4, -0.25)
+    barrel(props, -118, 11.5, true)
+    barrel(props, 116, -11.5, true)
+    crates(props, -138, -12, 0.3)
+    crates(props, 132, 12, -0.4)
+    rubble(props, -130, 12, 4, 8, 3)
+    rubble(props, 126, -12, 4, 8, 3)
 
     if CONFIG.SKYLINE then buildSkyline(ROOT) end
 
@@ -1072,10 +1134,9 @@ local function build()
     if CONFIG.RETEXTURE_BASEPLATE then retextureBaseplate() end
 
     if CONFIG.MOVE_PLACEHOLDERS then
-        local sp = movePlaceholder("Spawn", SPAWN_U, SPAWN_V, nil)
-        restyleSpawn(sp)
+        restyleSpawn(placeSpawn())
         movePlaceholder("QueueArea", QUEUE_U, QUEUE_V, nil)
-        movePlaceholder("KeyVendor", SLOT_KEYS_U, VENDOR_V, createVendor)
+        placeVendor(keysCF)
     end
 end
 
