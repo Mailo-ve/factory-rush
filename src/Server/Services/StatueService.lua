@@ -2,7 +2,7 @@
 -- Owns: statue ownership and the equipped statue (saved data), and every
 --       rule about buying and equipping them
 -- Exposes: getDef, getOwned, getEquipped, sendState, buy, equip,
---          lockForMatch, startReveals, getMultiplier, release, releaseAll
+--          lockForMatch, startReveals, getMultiplier, release, releaseAll, init
 -- Saved data it uses: data.statues = { owned = {[id]: true}, equipped = id | false }
 -- Does not: validate client payload shapes (StatueEventHandler does), or
 --           build UI
@@ -63,8 +63,9 @@ function StatueService.getEquipped(player : Player) : string | false
     return data and data.statues.equipped or false
 end
 
--- Sends the player everything the shop needs to render
-function StatueService.sendState(player : Player)
+-- Sends the player everything the shop needs to render.
+-- openShop asks the client to open the shop (used by the vendor prompt).
+function StatueService.sendState(player : Player, openShop : boolean?)
     local data = PlayerDataService.get(player)
     if not data then return end
     StatueEvent:FireClient(player, {
@@ -72,6 +73,7 @@ function StatueService.sendState(player : Player)
         owned    = data.statues.owned,
         equipped = data.statues.equipped,
         balance  = CurrencyService.getBalance(player, StatueConfig.CURRENCY_ID),
+        openShop = openShop == true,
     })
 end
 
@@ -210,6 +212,36 @@ end
 function StatueService.releaseAll()
     StatueService.stopReveals()
     table.clear(locked)
+end
+
+-- ─────────────────────────────────────────
+-- INIT
+-- ─────────────────────────────────────────
+
+-- Attaches the shop prompt to Lobby.StatueVendor
+function StatueService.init()
+    local PlotConfig = require(ReplicatedStorage.Shared.Config.PlotConfig)
+    local lobby  = workspace:FindFirstChild("Lobby")
+    local vendor = lobby and lobby:FindFirstChild(StatueConfig.VENDOR_PART)
+    local host   = vendor and (vendor:IsA("Model") and vendor.PrimaryPart or vendor)
+    if not (host and host:IsA("BasePart")) then
+        warn("StatueService: no " .. StatueConfig.VENDOR_PART .. " in Lobby; the statue shop cannot be opened")
+        return
+    end
+
+    local prompt                 = Instance.new("ProximityPrompt")
+    prompt.Name                  = "StatueShopPrompt"
+    prompt.ActionText            = "Browse"
+    prompt.ObjectText            = "Statues"
+    prompt.KeyboardKeyCode       = Enum.KeyCode.E
+    prompt.MaxActivationDistance = PlotConfig.PROMPT_DISTANCE
+    prompt.HoldDuration          = PlotConfig.PROMPT_HOLD_DURATION
+    prompt.RequiresLineOfSight   = false
+    prompt.Parent                = host
+
+    prompt.Triggered:Connect(function(player : Player)
+        StatueService.sendState(player, true)
+    end)
 end
 
 return StatueService

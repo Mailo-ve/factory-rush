@@ -16,7 +16,7 @@
       Centre    : Tesla coil.
       Kiosks    : standalone booths around the coil, one accent colour each.
                   NW KEYS (live, purple)      NE LUCKY ROULETTE (gold, coming soon)
-                  SW COSMETICS (pink, soon)   SE DAILY REWARDS (live, warm orange)
+                  SW STATUES (live, pink)     SE DAILY REWARDS (live, warm orange)
       North     : two freestanding leaderboards (blue) between the NW and NE kiosks.
       NE corner : fire-pit hangout with benches.
       West/East : end blocks with an iron arch exit each. Gritty props (wrecks, rubble,
@@ -27,9 +27,9 @@
       Creates : Workspace.LobbyScenery, plus a few Lighting objects tagged "LobbyScenery"
       Moves   : Lobby.Spawn (X/Z, height kept, turned to face the queue gate),
                 Lobby.QueueArea (X/Z only; height and rotation kept),
-                Lobby.KeyVendor and Lobby.DailyRewardBooth (placed inside their
+                Lobby.KeyVendor, Lobby.DailyRewardBooth and Lobby.StatueVendor (inside their
                 kiosks, long side along the counter, resting on the kiosk floor).
-                Both are created if missing.
+                All are created if missing.
       Changes : Spawn look (hides star decal), Lighting properties, Baseplate look.
       Never deletes anything it did not create.
 ]]
@@ -987,8 +987,6 @@ local function placeSpawn()
     return sp
 end
 
--- KeyVendor: sits inside the KEYS kiosk behind the counter, long side along
--- the counter, resting on the kiosk floor. Created if missing.
 -- Places a gameplay part (one the server code finds by name in
 -- workspace.Lobby) inside a live kiosk: behind the counter, long side along
 -- the counter, resting on the kiosk floor. Created if missing.
@@ -1091,7 +1089,8 @@ local function build()
     -- kiosks around the coil, one accent colour each
     local _, keysCF = buildKiosk(ROOT, slots, "Keys", KIOSK_KEYS, "KEYS", C.purple, true, nil)
     buildKiosk(ROOT, slots, "Roulette", KIOSK_ROULETTE, "LUCKY ROULETTE", C.gold, false, "ROULETTE\nCOMING SOON")
-    buildKiosk(ROOT, slots, "Cosmetics", KIOSK_COSMETICS, "COSMETICS", C.pink, false, "COSMETICS\nCOMING SOON")
+    -- the cosmetics kiosk sells statues for now; its slot keeps the Cosmetics name
+    local _, statueCF = buildKiosk(ROOT, slots, "Cosmetics", KIOSK_COSMETICS, "STATUES", C.pink, true, nil)
     local _, dailyCF = buildKiosk(ROOT, slots, "Daily", KIOSK_DAILY, "DAILY REWARDS", C.warm, true, nil)
     buildHangout(ROOT)
 
@@ -1141,6 +1140,7 @@ local function build()
         movePlaceholder("QueueArea", QUEUE_U, QUEUE_V, nil)
         placeBoothPart("KeyVendor", keysCF, "KEYS", Vector3.new(9, 5, 4), Color3.fromRGB(40, 36, 50))
         placeBoothPart("DailyRewardBooth", dailyCF, "DAILY REWARDS", Vector3.new(6, 3.5, 3), Color3.fromRGB(150, 96, 40))
+        placeBoothPart("StatueVendor", statueCF, "STATUES", Vector3.new(6, 3.5, 3), Color3.fromRGB(120, 50, 90))
     end
 end
 

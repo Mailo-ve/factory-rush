@@ -73,10 +73,13 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 ## Studio objects the code depends on (names must stay exact)
 - `workspace.Lobby` containing `Spawn`, `QueueArea` (has the queue ProximityPrompt), `KeyVendor`
   (ShopService attaches the Buy prompt to it), `DailyRewardBooth` (DailyRewardService attaches
-  the Daily Reward prompt to it).
+  the Daily Reward prompt to it), `StatueVendor` (StatueService attaches the statue shop prompt to it).
 - `workspace.Plots` and a plot template with 8 plots; each plot has `KeyMachine` (a part).
   Pads are named like `HarvesterPad1`. Only parts named `Platform` count for Floor Is Lava.
+  `VictoryMachine` (a part) is the statue pedestal at the back of each plot.
 - `ServerStorage.MachineModels.<MachineType>` (model with PrimaryPart).
+- `ReplicatedStorage.StatueModels.<model>` (model with PrimaryPart; optional, a placeholder is used
+  when missing). In ReplicatedStorage because the shop previews them on the client.
 - `workspace.ResourceSpawnPoints`, `PowerSupplyA`, `PowerSupplyB`, `SafeZone` (events).
   `SafeZone` is a long flat strip. The evacuation check is a rectangle in the part's local space.
 - Do not rename, delete, or reparent these without asking.
@@ -90,6 +93,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   `tools/BuildLobby_v2.lua` (run once from the Studio command bar) into `workspace.LobbyScenery`:
   Boards (`LeaderboardWins`, `LeaderboardMoney`), `Slots` (empty markers: `Slot_Keys`,
   `Slot_Cosmetics`, `Slot_Daily`, `Slot_Roulette`), plus buildings, Tesla coil, queue gate.
+  The `Slot_Cosmetics` kiosk is live and sells statues (titled STATUES).
 - The script deletes and rebuilds `LobbyScenery` and tagged Lighting objects each run. Tweak its
   CONFIG block and re-run for lobby changes instead of hand-editing generated parts, unless I ask.
 - Art direction: destroyed industrial city where people ran experiments and there is a war.

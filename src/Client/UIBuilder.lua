@@ -13,6 +13,8 @@ local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local UIConfig      = require(ReplicatedStorage.Shared.Config.UIConfig)
 local DailyRewardConfig = require(ReplicatedStorage.Shared.Config.DailyRewardConfig)
 local ItemConfig        = require(ReplicatedStorage.Shared.Config.ItemConfig)
+local StatueConfig      = require(ReplicatedStorage.Shared.Config.StatueConfig)
+local StatueModel       = require(ReplicatedStorage.Shared.Util.StatueModel)
 
 local player    = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -474,6 +476,122 @@ local function buildDailyRewardPopup()
 end
 
 -- ─────────────────────────────────────────
+-- STATUE SHOP
+-- Opened from the lobby StatueVendor. One card per statue for sale, each
+-- with a 3D preview (a ViewportFrame renders models placed inside it with
+-- its own camera, separate from the world).
+-- StatueController fills in the per-player parts (balance, buttons).
+-- ─────────────────────────────────────────
+
+local function buildStatuePreview(card, def)
+    local viewport = Instance.new("ViewportFrame")
+    viewport.Name                   = "Preview"
+    viewport.Position               = UDim2.new(0, 8, 0, 8)
+    viewport.Size                   = UDim2.new(1, -16, 0, 112)
+    viewport.BackgroundColor3       = COLORS.background
+    viewport.Ambient                = Color3.fromRGB(150, 150, 160)
+    viewport.LightColor             = Color3.fromRGB(255, 240, 220)
+    viewport.LightDirection         = Vector3.new(-1, -1, 1)
+    viewport.Parent                 = card
+    addCorner(viewport, 8)
+
+    local model = StatueModel.create(def)
+    model.Parent = viewport
+
+    -- frame the model from its front (-Z), slightly to the side and above
+    local center, size = model:GetBoundingBox()
+    local distance = math.max(size.X, size.Y, size.Z) * 1.5
+    local camera = Instance.new("Camera")
+    camera.FieldOfView = 40
+    camera.CFrame = CFrame.lookAt(
+        (center * CFrame.new(distance * 0.45, size.Y * 0.1, -distance)).Position,
+        center.Position
+    )
+    camera.Parent = viewport
+    viewport.CurrentCamera = camera
+end
+
+local function buildStatueShop()
+    local gui = makeScreenGui("StatueShop", false)
+    gui.DisplayOrder = 10
+
+    local overlay = makeFrame(gui, "Overlay", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), COLORS.transparent, 0.45)
+
+    local card = makeFrame(overlay, "Card", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.94, 0, 0.86, 0), COLORS.background)
+    card.AnchorPoint = Vector2.new(0.5, 0.5)
+    addCorner(card, 16)
+    local sizeLimit = Instance.new("UISizeConstraint")
+    sizeLimit.MaxSize = Vector2.new(780, 540)
+    sizeLimit.Parent = card
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = COLORS.gold
+    stroke.Thickness = 2
+    stroke.Parent = card
+    local scale = Instance.new("UIScale")
+    scale.Name = "PopScale"
+    scale.Parent = card
+
+    local title = makeLabel(card, "Title", "STATUES", UDim2.new(0, 0, 0, 12), UDim2.new(1, 0, 0, 34), 28, COLORS.gold, FONTS.header)
+    title.TextXAlignment = Enum.TextXAlignment.Center
+    local subtitle = makeLabel(card, "Subtitle", "One statue stands on your plot each match. It awakens a minute in.",
+        UDim2.new(0, 16, 0, 46), UDim2.new(1, -32, 0, 20), 14, COLORS.subtext, FONTS.body)
+    subtitle.TextXAlignment = Enum.TextXAlignment.Center
+    local balance = makeLabel(card, "BalanceLabel", "", UDim2.new(0, 16, 0, 68), UDim2.new(1, -32, 0, 22), 16, COLORS.text, FONTS.header)
+    balance.TextXAlignment = Enum.TextXAlignment.Center
+
+    makeButton(card, "CloseButton", "X", UDim2.new(1, -46, 0, 10), UDim2.new(0, 36, 0, 36), COLORS.panel)
+
+    local grid = Instance.new("ScrollingFrame")
+    grid.Name                   = "Grid"
+    grid.Position               = UDim2.new(0, 16, 0, 100)
+    grid.Size                   = UDim2.new(1, -32, 1, -116)
+    grid.BackgroundTransparency = 1
+    grid.BorderSizePixel        = 0
+    grid.ScrollBarThickness     = 6
+    grid.CanvasSize             = UDim2.new(0, 0, 0, 0)
+    grid.AutomaticCanvasSize    = Enum.AutomaticSize.Y
+    grid.Parent                 = card
+    local layout = Instance.new("UIGridLayout")
+    layout.CellSize             = UDim2.new(0, 168, 0, 262)
+    layout.CellPadding          = UDim2.new(0, 10, 0, 10)
+    layout.HorizontalAlignment  = Enum.HorizontalAlignment.Center
+    layout.SortOrder            = Enum.SortOrder.LayoutOrder
+    layout.Parent               = grid
+    addPadding(grid, 4)
+
+    local order = 0
+    for _, def in ipairs(StatueConfig.STATUES) do
+        if def.purchasable == false then continue end
+        order += 1
+        local style = StatueModel.getStyle(def)
+
+        local item = makeFrame(grid, "Card_" .. def.id, UDim2.new(0, 0, 0, 0), UDim2.new(0, 0, 0, 0), COLORS.panel)
+        item.LayoutOrder = order
+        addCorner(item, 10)
+        local itemStroke = Instance.new("UIStroke")
+        itemStroke.Name = "RarityStroke"
+        itemStroke.Color = style.color
+        itemStroke.Thickness = 2
+        itemStroke.Parent = item
+
+        buildStatuePreview(item, def)
+
+        local name = makeLabel(item, "NameLabel", def.name, UDim2.new(0, 8, 0, 124), UDim2.new(1, -16, 0, 20), 15, COLORS.text, FONTS.header)
+        name.TextXAlignment = Enum.TextXAlignment.Center
+        name.TextScaled = true
+        local rarity = makeLabel(item, "RarityLabel", string.upper(def.rarity), UDim2.new(0, 8, 0, 144), UDim2.new(1, -16, 0, 16), 12, style.color, FONTS.header)
+        rarity.TextXAlignment = Enum.TextXAlignment.Center
+        local bonus = makeLabel(item, "BonusLabel", def.description, UDim2.new(0, 8, 0, 162), UDim2.new(1, -16, 0, 44), 13, COLORS.subtext, FONTS.body)
+        bonus.TextXAlignment = Enum.TextXAlignment.Center
+        bonus.TextYAlignment = Enum.TextYAlignment.Top
+        bonus.TextWrapped = true
+
+        local button = makeButton(item, "ActionButton", "", UDim2.new(0, 8, 1, -46), UDim2.new(1, -16, 0, 38), COLORS.accentDark)
+        button.TextSize = 15
+    end
+end
+
+-- ─────────────────────────────────────────
 -- HUD ROOT
 -- ─────────────────────────────────────────
 
@@ -503,6 +621,7 @@ function UIBuilder.build()
     buildEventBanner()
     buildNoticeToast()
     buildDailyRewardPopup()
+    buildStatueShop()
     print("UIBuilder: all UI elements created")
 end
 

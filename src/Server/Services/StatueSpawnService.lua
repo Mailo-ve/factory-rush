@@ -10,12 +10,12 @@
 -- each frame; that replicates fine for a handful of parts.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage     = game:GetService("ServerStorage")
 local RunService        = game:GetService("RunService")
 local TweenService      = game:GetService("TweenService")
 local Debris            = game:GetService("Debris")
 
 local StatueConfig = require(ReplicatedStorage.Shared.Config.StatueConfig)
+local StatueModel  = require(ReplicatedStorage.Shared.Util.StatueModel)
 
 local StatueSpawnService = {}
 
@@ -30,41 +30,6 @@ local BOLT_SEGMENTS    = 7
 -- ─────────────────────────────────────────
 -- MODEL
 -- ─────────────────────────────────────────
-
--- A simple obelisk with a head, colored by rarity. Used until a real model
--- exists in ServerStorage.StatueModels.
-local function buildPlaceholder(def, style) : Model
-    local model = Instance.new("Model")
-    local size  = StatueConfig.PLACEHOLDER_SIZE
-
-    local body        = Instance.new("Part")
-    body.Name         = "Body"
-    body.Size         = size
-    body.Color        = style.color
-    body.Material     = Enum.Material.Metal
-    body.Parent       = model
-
-    local head        = Instance.new("Part")
-    head.Name         = "Head"
-    head.Shape        = Enum.PartType.Ball
-    head.Size         = Vector3.new(size.X, size.X, size.X)
-    head.Color        = style.color
-    head.Material     = style.glow and Enum.Material.Neon or Enum.Material.Metal
-    head.CFrame       = body.CFrame * CFrame.new(0, size.Y / 2 + size.X / 2 - 0.5, 0)
-    head.Parent       = model
-
-    model.PrimaryPart = body
-    return model
-end
-
-local function getModel(def, style) : Model
-    local folder   = ServerStorage:FindFirstChild(StatueConfig.MODELS_FOLDER)
-    local template = folder and folder:FindFirstChild(def.model)
-    if template and template:IsA("Model") and template.PrimaryPart then
-        return template:Clone()
-    end
-    return buildPlaceholder(def, style)
-end
 
 -- Name tag that reads from a distance, so spectators can tell statues apart
 local function addLabel(model : Model, def, style)
@@ -215,8 +180,8 @@ function StatueSpawnService.spawn(plotModel : Model, def) : Model?
         return nil
     end
 
-    local style = StatueConfig.RARITY_STYLE[def.rarity] or StatueConfig.RARITY_STYLE.Common
-    local model = getModel(def, style)
+    local style = StatueModel.getStyle(def)
+    local model = StatueModel.create(def)
     model.Name  = "Statue"
 
     for _, part in ipairs(model:GetDescendants()) do

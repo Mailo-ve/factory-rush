@@ -7,8 +7,8 @@
 --
 -- Effect types (value is a multiplier, 1 = no change):
 --   incomeMultiplier       (needs machineType) match
---   maintenanceMultiplier  decay rate          match
---   upgradeCostMultiplier  upgrade price       match
+--   maintenanceMultiplier  wear (decay) rate   match
+--   breakdownMultiplier    breakdown chance    match
 --   resourceMultiplier     cache payout        match
 --   scrapMatchMultiplier   Scrap from matches  meta
 --   scrapDailyMultiplier   Scrap from daily    meta
@@ -25,7 +25,7 @@ return {
     EFFECT_CAPS = {
         incomeMultiplier      = 0.05,
         maintenanceMultiplier = 0.05,
-        upgradeCostMultiplier = 0.05,
+        breakdownMultiplier   = 0.05,
         resourceMultiplier    = 0.10,
         scrapMatchMultiplier  = 0.25,
         scrapDailyMultiplier  = 0.50,
@@ -37,8 +37,10 @@ return {
 
     RARITY_ORDER = { "Common", "Uncommon", "Rare", "Legendary" },
 
-    -- Folder of statue models (each needs a PrimaryPart)
-    MODELS_FOLDER = "StatueModels",            -- in ServerStorage
+    -- Folder of statue models (each needs a PrimaryPart). In ReplicatedStorage
+    -- because the shop previews them on the client.
+    MODELS_FOLDER = "StatueModels",
+    VENDOR_PART   = "StatueVendor",            -- in workspace.Lobby
     PEDESTAL_PART = "VictoryMachine",          -- in each plot
 
     -- Statues (and their bonuses) appear this long after the match starts,
@@ -121,12 +123,12 @@ return {
         {
             id          = "FoundryForeman",
             name        = "Foundry Foreman",
-            description = "Upgrades cost 5% less",
+            description = "Machines break down 5% less often",
             rarity      = "Uncommon",
             cost        = 700,
             model       = "FoundryForeman",
             effects     = {
-                { type = "upgradeCostMultiplier", value = 0.95 },
+                { type = "breakdownMultiplier", value = 0.95 },
             },
         },
         {

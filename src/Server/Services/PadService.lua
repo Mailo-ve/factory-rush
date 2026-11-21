@@ -70,14 +70,18 @@ end
 local function decayAllPads(matchMultiplier : number)
     local StatueService = require(ServerScriptService.Server.Services.StatueService)
     for userId, pads in pairs(playerPads) do
-        -- the match modifier applies to everyone; a statue only to its owner
-        local maintenanceMultiplier = matchMultiplier * StatueService.getMultiplier(
-            ParticipantService.getByUserId(userId), "maintenanceMultiplier")
+        -- the match modifier applies to everyone and to both rolls; statues
+        -- only to their owner, and wear and breakdowns are separate bonuses
+        local owner = ParticipantService.getByUserId(userId)
+        local maintenanceMultiplier = matchMultiplier
+            * StatueService.getMultiplier(owner, "maintenanceMultiplier")
+        local breakdownMultiplier = matchMultiplier
+            * StatueService.getMultiplier(owner, "breakdownMultiplier")
         for _, record in pairs(pads) do
             if record.state == PadState.ACTIVE
                 and record.efficiency > MaintenanceConfig.BREAKDOWN_EFFICIENCY
             then
-                if math.random() < MaintenanceConfig.BREAKDOWN_CHANCE_PER_TICK * maintenanceMultiplier then
+                if math.random() < MaintenanceConfig.BREAKDOWN_CHANCE_PER_TICK * breakdownMultiplier then
                     record.efficiency = MaintenanceConfig.BREAKDOWN_EFFICIENCY
                     record.isDecaying = false
                 else

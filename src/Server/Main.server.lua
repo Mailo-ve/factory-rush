@@ -27,6 +27,7 @@ local ShopService           = require(ServerScriptService.Server.Services.ShopSe
 local DailyRewardService    = require(ServerScriptService.Server.Services.DailyRewardService)
 local DailyRewardEventHandler = require(ServerScriptService.Server.Network.DailyRewardEventHandler)
 local StatueEventHandler    = require(ServerScriptService.Server.Network.StatueEventHandler)
+local StatueService         = require(ServerScriptService.Server.Services.StatueService)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -51,6 +52,7 @@ KeyMachineService.init()
 ShopService.init()
 DailyRewardService.init()
 DailyRewardEventHandler.init()
+StatueService.init()
 StatueEventHandler.init()
 
 -- MatchManager last — starts listening for players joining

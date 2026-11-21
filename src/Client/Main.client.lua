@@ -16,6 +16,8 @@ local PadController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.PadController)
 local SprintController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.SprintController)
+local StatueController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.StatueController)
 local DailyRewardController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.DailyRewardController)
 
@@ -31,3 +33,5 @@ PadController.init()
 SprintController.init()
 
 DailyRewardController.init()
+
+StatueController.init()

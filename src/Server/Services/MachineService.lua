@@ -214,9 +214,7 @@ function MachineService.purchaseUpgrade(
         return false, "every " .. machineType .. " you own is already upgraded"
     end
 
-    -- a statue can discount upgrades; floor so the price stays a whole number
-    local cost               = math.floor(machine:getUpgradeCost()
-        * getStatueService().getMultiplier(player, "upgradeCostMultiplier"))
+    local cost               = machine:getUpgradeCost()
     local EconomyService     = getEconomyService()
 
     if not EconomyService.canAfford(player, cost) then
