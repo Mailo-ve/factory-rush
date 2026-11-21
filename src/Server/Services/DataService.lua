@@ -76,6 +76,7 @@ local function getDefaultData() : {savedWins : number, items : {[string]: number
         grantedPurchaseIds    = {},
         currencies             = {},
         dailyReward             = { lastClaimDay = 0, streak = 0 },
+        statues                  = { owned = {}, equipped = false },
     }
 end
 

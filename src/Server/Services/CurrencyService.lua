@@ -1,6 +1,6 @@
 -- CurrencyService.lua
 -- Owns: persistent soft currencies (Scrap) stored in each player's saved data
--- Exposes: getBalance, add
+-- Exposes: getBalance, add, spend
 -- Does not: save by itself. A single action (like a daily claim) can change
 --           currency AND other data, and Roblox throttles writes to the same
 --           DataStore key, so the caller makes one PlayerDataService.save() at the end.
@@ -29,6 +29,21 @@ function CurrencyService.add(player : Player, currencyId : string, amount : numb
 
     data.currencies[currencyId] = (data.currencies[currencyId] or 0) + amount
     return data.currencies[currencyId]
+end
+
+-- Removes amount if the player can afford it. Returns true on success,
+-- false (and changes nothing) if the balance is too low or data is missing,
+-- so a balance can never go negative.
+function CurrencyService.spend(player : Player, currencyId : string, amount : number) : boolean
+    assert(type(amount) == "number" and amount >= 0, "CurrencyService.spend: amount must be a non-negative number")
+    local data = getPlayerDataService().get(player)
+    if not data then return false end
+
+    local balance = data.currencies[currencyId] or 0
+    if balance < amount then return false end
+
+    data.currencies[currencyId] = balance - amount
+    return true
 end
 
 return CurrencyService

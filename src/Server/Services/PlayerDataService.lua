@@ -28,6 +28,8 @@ function PlayerDataService.initPlayer(player : Player)
     data.currencies            = data.currencies or {}
     -- lastClaimDay 0 = never claimed (day 0 is 1 Jan 1970)
     data.dailyReward            = data.dailyReward or { lastClaimDay = 0, streak = 0 }
+    -- equipped is false (not nil) when empty so the key survives the save
+    data.statues                 = data.statues or { owned = {}, equipped = false }
 
     playerData[player.UserId] = data
 end
