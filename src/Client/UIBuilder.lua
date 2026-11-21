@@ -11,6 +11,8 @@ local Players           = game:GetService("Players")
 local MachineConfig = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local UIConfig      = require(ReplicatedStorage.Shared.Config.UIConfig)
+local DailyRewardConfig = require(ReplicatedStorage.Shared.Config.DailyRewardConfig)
+local ItemConfig        = require(ReplicatedStorage.Shared.Config.ItemConfig)
 
 local player    = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -29,6 +31,8 @@ local COLORS = {
     text            = Color3.fromRGB(255, 255, 255),
     subtext         = Color3.fromRGB(180, 180, 200),
     accent          = Color3.fromRGB(100, 220, 130),
+    accentDark      = Color3.fromRGB(46, 150, 80),
+    gold            = Color3.fromRGB(255, 206, 90),
     danger          = Color3.fromRGB(220, 80, 80),
     transparent     = Color3.fromRGB(0, 0, 0),
 }
@@ -399,6 +403,77 @@ local function buildStatsPanel(hud)
 end
 
 -- ─────────────────────────────────────────
+-- DAILY REWARD POPUP
+-- Layout only. DailyRewardController fills in the state and handles input.
+-- Sized in Scale with a max size, so it fits phones and desktops alike.
+-- ─────────────────────────────────────────
+
+local function buildDailyRewardPopup()
+    local gui = makeScreenGui("DailyRewardPopup", false)
+    gui.DisplayOrder = 10   -- above the HUD and lobby screens
+
+    local overlay = makeFrame(gui, "Overlay", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), COLORS.transparent, 0.45)
+
+    local card = makeFrame(overlay, "Card", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.92, 0, 0, 330), COLORS.background)
+    card.AnchorPoint = Vector2.new(0.5, 0.5)
+    addCorner(card, 16)
+    local sizeLimit = Instance.new("UISizeConstraint")
+    sizeLimit.MaxSize = Vector2.new(640, 330)
+    sizeLimit.Parent = card
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = COLORS.gold
+    stroke.Thickness = 2
+    stroke.Parent = card
+    -- the controller tweens this for the pop-in animation
+    local scale = Instance.new("UIScale")
+    scale.Name = "PopScale"
+    scale.Parent = card
+
+    local title = makeLabel(card, "Title", "DAILY REWARD", UDim2.new(0, 0, 0, 14), UDim2.new(1, 0, 0, 36), 28, COLORS.gold, FONTS.header)
+    title.TextXAlignment = Enum.TextXAlignment.Center
+    local streak = makeLabel(card, "StreakLabel", "", UDim2.new(0, 16, 0, 52), UDim2.new(1, -32, 0, 24), 16, COLORS.subtext, FONTS.body)
+    streak.TextXAlignment = Enum.TextXAlignment.Center
+
+    -- seven day tiles in a row; each is 1/7 wide minus its share of the gaps
+    local days = makeFrame(card, "Days", UDim2.new(0, 16, 0, 90), UDim2.new(1, -32, 0, 124), COLORS.transparent, 1)
+    addListLayout(days, Enum.FillDirection.Horizontal, 7)
+    for i, reward in ipairs(DailyRewardConfig.REWARDS) do
+        local tile = makeFrame(days, "Day" .. i, UDim2.new(0, 0, 0, 0), UDim2.new(1 / 7, -6, 1, 0), COLORS.panel)
+        tile.LayoutOrder = i
+        addCorner(tile, 10)
+        local tileStroke = Instance.new("UIStroke")
+        tileStroke.Name = "Highlight"
+        tileStroke.Color = COLORS.gold
+        tileStroke.Thickness = 2
+        tileStroke.Enabled = false
+        tileStroke.Parent = tile
+
+        local dayLabel = makeLabel(tile, "DayLabel", "DAY " .. i, UDim2.new(0, 0, 0, 6), UDim2.new(1, 0, 0, 18), 13, COLORS.subtext, FONTS.header)
+        dayLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+        local text = reward.scrap .. "\n" .. DailyRewardConfig.CURRENCY_NAME
+        if reward.item and ItemConfig[reward.item] then
+            text = text .. "\n+" .. (reward.itemAmount or 1) .. " " .. ItemConfig[reward.item].name
+        end
+        local rewardLabel = makeLabel(tile, "RewardLabel", text, UDim2.new(0, 4, 0, 26), UDim2.new(1, -8, 1, -52), 16, COLORS.text, FONTS.header)
+        rewardLabel.TextXAlignment = Enum.TextXAlignment.Center
+        rewardLabel.TextScaled = true
+        rewardLabel.TextWrapped = true
+
+        local stateLabel = makeLabel(tile, "StateLabel", "", UDim2.new(0, 0, 1, -22), UDim2.new(1, 0, 0, 18), 11, COLORS.accent, FONTS.header)
+        stateLabel.TextXAlignment = Enum.TextXAlignment.Center
+    end
+
+    local balance = makeLabel(card, "BalanceLabel", "", UDim2.new(0, 16, 0, 222), UDim2.new(1, -32, 0, 22), 15, COLORS.subtext, FONTS.body)
+    balance.TextXAlignment = Enum.TextXAlignment.Center
+
+    local claim = makeButton(card, "ClaimButton", "CLAIM", UDim2.new(0.5, -110, 1, -66), UDim2.new(0, 220, 0, 48), COLORS.accentDark)
+    claim.TextSize = 20
+
+    makeButton(card, "CloseButton", "X", UDim2.new(1, -46, 0, 10), UDim2.new(0, 36, 0, 36), COLORS.panel)
+end
+
+-- ─────────────────────────────────────────
 -- HUD ROOT
 -- ─────────────────────────────────────────
 
@@ -427,6 +502,7 @@ function UIBuilder.build()
     buildHUD()
     buildEventBanner()
     buildNoticeToast()
+    buildDailyRewardPopup()
     print("UIBuilder: all UI elements created")
 end
 

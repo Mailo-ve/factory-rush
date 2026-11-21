@@ -25,8 +25,26 @@ function PlayerDataService.initPlayer(player : Player)
     data.savedWins          = data.savedWins or 0
     data.items               = data.items or {}
     data.grantedPurchaseIds   = data.grantedPurchaseIds or {}
+    data.currencies            = data.currencies or {}
+    -- lastClaimDay 0 = never claimed (day 0 is 1 Jan 1970)
+    data.dailyReward            = data.dailyReward or { lastClaimDay = 0, streak = 0 }
 
     playerData[player.UserId] = data
+end
+
+-- Returns the player's data, waiting up to timeout seconds for it to load.
+-- Needed by anything that reacts to a player right after they join, since
+-- loading from the DataStore takes a moment. Returns nil if it never loads
+-- or the player leaves.
+function PlayerDataService.waitForData(player : Player, timeout : number)
+    local started = os.clock()
+    while not playerData[player.UserId] do
+        if not player.Parent or os.clock() - started > timeout then
+            return nil
+        end
+        task.wait(0.25)
+    end
+    return playerData[player.UserId]
 end
 
 -- Removal is delayed slightly on purpose: other systems (MatchManager's

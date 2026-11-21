@@ -36,6 +36,7 @@ ensureRemoteEvent(remoteEvents, "MatchEvent")
 ensureRemoteEvent(remoteEvents, "LeaderboardEvent")
 ensureRemoteEvent(remoteEvents, "QueueEvent")
 ensureRemoteEvent(remoteEvents, "NotifyEvent")
+ensureRemoteEvent(remoteEvents, "DailyRewardEvent")
 
 print("RemoteEventSetup: all RemoteEvents ready")
 

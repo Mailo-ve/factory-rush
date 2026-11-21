@@ -24,6 +24,8 @@ local PlayerDataService     = require(ServerScriptService.Server.Services.Player
 local PurchaseService       = require(ServerScriptService.Server.Services.PurchaseService)
 local KeyMachineService     = require(ServerScriptService.Server.Services.KeyMachineService)
 local ShopService           = require(ServerScriptService.Server.Services.ShopService)
+local DailyRewardService    = require(ServerScriptService.Server.Services.DailyRewardService)
+local DailyRewardEventHandler = require(ServerScriptService.Server.Network.DailyRewardEventHandler)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -46,6 +48,8 @@ PlayerDataService.init()
 PurchaseService.init()
 KeyMachineService.init()
 ShopService.init()
+DailyRewardService.init()
+DailyRewardEventHandler.init()
 
 -- MatchManager last — starts listening for players joining
 -- By this point all listeners are connected and ready

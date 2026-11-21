@@ -16,7 +16,7 @@
       Centre    : Tesla coil.
       Kiosks    : standalone booths around the coil, one accent colour each.
                   NW KEYS (live, purple)      NE LUCKY ROULETTE (gold, coming soon)
-                  SW COSMETICS (pink, soon)   SE COMING SOON (gray, spare slot)
+                  SW COSMETICS (pink, soon)   SE DAILY REWARDS (live, warm orange)
       North     : two freestanding leaderboards (blue) between the NW and NE kiosks.
       NE corner : fire-pit hangout with benches.
       West/East : end blocks with an iron arch exit each. Gritty props (wrecks, rubble,
@@ -27,8 +27,9 @@
       Creates : Workspace.LobbyScenery, plus a few Lighting objects tagged "LobbyScenery"
       Moves   : Lobby.Spawn (X/Z, height kept, turned to face the queue gate),
                 Lobby.QueueArea (X/Z only; height and rotation kept),
-                Lobby.KeyVendor (placed inside the KEYS kiosk, long side along the
-                counter, resting on the kiosk floor). KeyVendor is created if missing.
+                Lobby.KeyVendor and Lobby.DailyRewardBooth (placed inside their
+                kiosks, long side along the counter, resting on the kiosk floor).
+                Both are created if missing.
       Changes : Spawn look (hides star decal), Lighting properties, Baseplate look.
       Never deletes anything it did not create.
 ]]
@@ -104,7 +105,6 @@ local C = {
     gold      = Color3.fromRGB(255, 206, 90),
     pink      = Color3.fromRGB(255, 120, 200),
     blue      = Color3.fromRGB(90, 210, 255),
-    spareGray = Color3.fromRGB(170, 176, 188),
     cream     = Color3.fromRGB(190, 185, 160),
     shutter   = Color3.fromRGB(96, 100, 106),
     far       = Color3.fromRGB(34, 38, 48),
@@ -650,7 +650,7 @@ local QUEUE_U, QUEUE_V = -32, 0
 local KIOSK_KEYS      = { -22, -32 }
 local KIOSK_ROULETTE  = { 34, -32 }
 local KIOSK_COSMETICS = { -22, 32 }
-local KIOSK_SPARE     = { 34, 32 }
+local KIOSK_DAILY     = { 34, 32 }
 local KIOSK_W, KIOSK_D = 12, 10   -- booth footprint
 local KIOSK_FLOOR = 0.8           -- height of the booth floor above the plaza
 local KIOSK_MARK_Z = -9.5         -- "stand here" circle, in booth-local z (front is -z)
@@ -989,29 +989,32 @@ end
 
 -- KeyVendor: sits inside the KEYS kiosk behind the counter, long side along
 -- the counter, resting on the kiosk floor. Created if missing.
-local function placeVendor(kioskCF)
+-- Places a gameplay part (one the server code finds by name in
+-- workspace.Lobby) inside a live kiosk: behind the counter, long side along
+-- the counter, resting on the kiosk floor. Created if missing.
+local function placeBoothPart(partName, kioskCF, kioskLabel, defaultSize, color)
     local lobby = workspace:FindFirstChild("Lobby")
-    local p = lobby and lobby:FindFirstChild("KeyVendor", true)
+    local p = lobby and lobby:FindFirstChild(partName, true)
     local created = false
     if not p then
         p = Instance.new("Part")
-        p.Name = "KeyVendor"
+        p.Name = partName
         p.Anchored = true
-        p.Size = Vector3.new(9, 5, 4)
-        p.Color = Color3.fromRGB(40, 36, 50)
+        p.Size = defaultSize
+        p.Color = color
         p.Material = Enum.Material.Metal
         p.Parent = lobby or ROOT
         created = true
     end
     if not p:IsA("BasePart") then
-        note("KeyVendor: is not a Part - left alone")
+        note(partName .. ": is not a Part - left alone")
         return p
     end
     local turn = (p.Size.Z > p.Size.X) and CFrame.Angles(0, math.pi / 2, 0) or CFrame.new()
     local depth = math.min(p.Size.X, p.Size.Z)
     local backInner = KIOSK_D / 2 - 0.6
     p.CFrame = kioskCF * CFrame.new(0, KIOSK_FLOOR + p.Size.Y / 2, backInner - depth / 2 - 0.2) * turn
-    note("KeyVendor: " .. (created and "created and " or "") .. "placed inside the KEYS kiosk at x="
+    note(partName .. ": " .. (created and "created and " or "") .. "placed inside the " .. kioskLabel .. " kiosk at x="
         .. string.format("%.1f", p.Position.X) .. ", z=" .. string.format("%.1f", p.Position.Z))
     return p
 end
@@ -1089,7 +1092,7 @@ local function build()
     local _, keysCF = buildKiosk(ROOT, slots, "Keys", KIOSK_KEYS, "KEYS", C.purple, true, nil)
     buildKiosk(ROOT, slots, "Roulette", KIOSK_ROULETTE, "LUCKY ROULETTE", C.gold, false, "ROULETTE\nCOMING SOON")
     buildKiosk(ROOT, slots, "Cosmetics", KIOSK_COSMETICS, "COSMETICS", C.pink, false, "COSMETICS\nCOMING SOON")
-    buildKiosk(ROOT, slots, "Spare", KIOSK_SPARE, "COMING SOON", C.spareGray, false, "COMING\nSOON")
+    local _, dailyCF = buildKiosk(ROOT, slots, "Daily", KIOSK_DAILY, "DAILY REWARDS", C.warm, true, nil)
     buildHangout(ROOT)
 
     buildBoard(boards, "LeaderboardWins", BOARD_WINS_U, "TOP WINS")
@@ -1136,7 +1139,8 @@ local function build()
     if CONFIG.MOVE_PLACEHOLDERS then
         restyleSpawn(placeSpawn())
         movePlaceholder("QueueArea", QUEUE_U, QUEUE_V, nil)
-        placeVendor(keysCF)
+        placeBoothPart("KeyVendor", keysCF, "KEYS", Vector3.new(9, 5, 4), Color3.fromRGB(40, 36, 50))
+        placeBoothPart("DailyRewardBooth", dailyCF, "DAILY REWARDS", Vector3.new(6, 3.5, 3), Color3.fromRGB(150, 96, 40))
     end
 end
 

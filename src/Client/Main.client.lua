@@ -16,6 +16,8 @@ local PadController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.PadController)
 local SprintController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.SprintController)
+local DailyRewardController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.DailyRewardController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -27,3 +29,5 @@ UIService.init()
 PadController.init()
 
 SprintController.init()
+
+DailyRewardController.init()
