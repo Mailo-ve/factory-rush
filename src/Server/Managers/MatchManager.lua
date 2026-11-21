@@ -28,6 +28,9 @@ local ResourceService       = require(ServerScriptService.Server.Services.Resour
 local ModifierManager       = require(ServerScriptService.Server.Managers.ModifierManager)
 local EventManager          = require(ServerScriptService.Server.Managers.EventManager)
 
+local ParticipantService    = require(ServerScriptService.Server.Services.ParticipantService)
+local BotManager            = require(ServerScriptService.Server.Managers.BotManager)
+
 local MatchManager = {}
 
 -- ─────────────────────────────────────────
@@ -50,6 +53,17 @@ local function getActivePlayerCount() : number
     local count = 0
     for _ in pairs(activePlayers) do
         count = count + 1
+    end
+    return count
+end
+
+-- Bots never keep a match alive on their own
+local function getActiveHumanCount() : number
+    local count = 0
+    for _, participant in pairs(activePlayers) do
+        if ParticipantService.isHuman(participant) then
+            count = count + 1
+        end
     end
     return count
 end
@@ -98,10 +112,15 @@ local function transitionTo(newState : string, targetPlayers : {Player}?, extraP
 
     if targetPlayers then
         for _, player in ipairs(targetPlayers) do
-            MatchEvent:FireClient(player, payload)
+            ParticipantService.fireClient(MatchEvent, player, payload)
         end
     else
         MatchEvent:FireAllClients(payload)
+    end
+
+    -- Anyone who queued during the match gets matched now that it is over
+    if newState == GameState.WAITING then
+        require(ServerScriptService.Server.Managers.QueueManager).onWaiting()
     end
 end
 
@@ -140,6 +159,8 @@ end
 local function endMatch(winnerPlayer : Player?)
     if currentState ~= GameState.PLAYING then return end
 
+    -- bots stop deciding first, before their records are cleaned up below
+    BotManager.stopBots()
     EconomyService.stopTick()
     PadService.stopDecayTick()
     WinConditionManager.stopChecking()
@@ -172,10 +193,11 @@ local function endMatch(winnerPlayer : Player?)
     PlotSetup.despawnAllPlots()
     ResourceService.stopSpawning()
     EventManager.stopEvents()
+    BotManager.clearBots()
 
     task.delay(10, function()
         for _, player in ipairs(finishedPlayers) do
-            if player.Parent then
+            if ParticipantService.isHuman(player) and player.Parent then
                 PlotSetup.teleportPlayerToLobby(player)
             end
         end
@@ -204,9 +226,13 @@ local function startMatch(players : {Player})
         local plotModel = PlotSetup.spawnPlot(player, plotId)
 
         if plotModel then
-            PlotSetup.teleportPlayerToPlot(player, plotModel)
             MachineSpawnService.initPlayer(player, plotModel)
-            getKeyMachineService().setupForPlayer(player, plotModel)
+            -- bots get a body from BotManager instead of a teleport, and
+            -- have no inventory, so they skip the key machine
+            if ParticipantService.isHuman(player) then
+                PlotSetup.teleportPlayerToPlot(player, plotModel)
+                getKeyMachineService().setupForPlayer(player, plotModel)
+            end
         end
 
         EconomyService.initPlayer(player)
@@ -220,6 +246,7 @@ local function startMatch(players : {Player})
     PadService.startDecayTick()
     ResourceService.startSpawning()
     EventManager.startEvents()
+    BotManager.startBots()
 
     -- Start win detection, passing endMatch as the callback
     -- WinConditionManager calls this when a player crosses WIN_CONDITION
@@ -254,10 +281,15 @@ function MatchManager.beginCountdown()
         countdownThread = nil
 
         local queuedSnapshot = QueueManager.getQueueSnapshot()
+        local botCount       = BotManager.getFillCount(#queuedSnapshot)
 
-        if #queuedSnapshot >= MatchConfig.MIN_PLAYERS then
+        if #queuedSnapshot >= 1 and #queuedSnapshot + botCount >= MatchConfig.MIN_PLAYERS then
             QueueManager.removePlayers(queuedSnapshot)
-            startMatch(queuedSnapshot)
+            local participants = table.clone(queuedSnapshot)
+            for _, bot in ipairs(BotManager.createBots(botCount)) do
+                table.insert(participants, bot)
+            end
+            startMatch(participants)
         else
             warn("MatchManager: not enough players after countdown, resetting")
             transitionTo(GameState.WAITING)
@@ -284,7 +316,9 @@ local function onPlayerRemoving(player : Player)
         cleanupPlayer(player, false)
         PlotManager.releasePlot(player)
 
-        if getActivePlayerCount() <= 1 then
+        -- end when no humans are left, or when only one participant is
+        -- left (a lone human with no bots has no one to race)
+        if getActiveHumanCount() == 0 or getActivePlayerCount() <= 1 then
             warn("MatchManager: too few players remain, ending match")
             endMatch(nil)
         end

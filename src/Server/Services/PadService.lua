@@ -15,7 +15,6 @@
 --          Once decaying, it loses efficiency every tick as before,
 --          until serviced (which also clears isDecaying).
 
-local Players           = game:GetService("Players")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -23,6 +22,7 @@ local PlotConfig        = require(ReplicatedStorage.Shared.Config.PlotConfig)
 local MatchConfig        = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local MaintenanceConfig  = require(ReplicatedStorage.Shared.Config.MaintenanceConfig)
 local PadState           = require(ReplicatedStorage.Shared.State.PadState)
+local ParticipantService = require(ServerScriptService.Server.Services.ParticipantService)
 
 local PadService = {}
 
@@ -269,7 +269,7 @@ function PadService.breakAllActiveMachines()
     local MachineService      = require(ServerScriptService.Server.Services.MachineService)
 
     for userId, pads in pairs(playerPads) do
-        local player = Players:GetPlayerByUserId(userId)
+        local player = ParticipantService.getByUserId(userId) -- a Player or a bot
 
         for padId, record in pairs(pads) do
             if record.state == PadState.ACTIVE then
@@ -307,7 +307,7 @@ function PadService.startDecayTick()
             decayAllPads(ModifierManager.getMaintenanceMultiplier())
 
             for userId, pads in pairs(playerPads) do
-                local player = Players:GetPlayerByUserId(userId)
+                local player = ParticipantService.getByUserId(userId) -- a Player or a bot
                 if player then
                     for padId, record in pairs(pads) do
                         if record.state == PadState.ACTIVE then

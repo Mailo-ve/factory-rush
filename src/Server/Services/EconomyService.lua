@@ -12,6 +12,7 @@ local MatchConfig        = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local EconomyEvent       = ReplicatedStorage.Shared.RemoteEvents.EconomyEvent
 local LeaderboardEvent   = ReplicatedStorage.Shared.RemoteEvents.LeaderboardEvent
 local ModifierManager    = require(ServerScriptService.Server.Managers.ModifierManager)
+local ParticipantService = require(ServerScriptService.Server.Services.ParticipantService)
 
 local EconomyService = {}
 
@@ -40,7 +41,7 @@ local function fireMoneyUpdate(userId : number)
     local data = playerEconomy[userId]
     if not data then return end
 
-    EconomyEvent:FireClient(data.player, {
+    ParticipantService.fireClient(EconomyEvent, data.player, {
         action        = "MONEY_UPDATED",
         newBalance    = data.money,
         currentIncome = data.currentIncome,

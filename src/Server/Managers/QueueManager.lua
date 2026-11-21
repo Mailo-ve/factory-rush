@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local MatchConfig = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local PlotConfig   = require(ReplicatedStorage.Shared.Config.PlotConfig)
+local BotConfig    = require(ReplicatedStorage.Shared.Config.BotConfig)
 local QueueEvent   = ReplicatedStorage.Shared.RemoteEvents.QueueEvent
 
 local MatchManager -- assigned lazily in init() to avoid a circular require
@@ -22,6 +23,7 @@ local QueueManager = {}
 
 local queuedPlayers = {}   -- { [userId] = player }
 local queuePrompt    = nil  -- the physical prompt in the Lobby
+local fillToken      = 0    -- bumped on every new bot-fill wait; older waits see a mismatch and do nothing
 
 -- ─────────────────────────────────────────
 -- PRIVATE HELPERS
@@ -62,9 +64,42 @@ local function broadcastQueueStatus()
     end
 end
 
+-- Too few humans queued: wait BotConfig.FILL_WAIT seconds, then start the
+-- countdown anyway. MatchManager tops the match up with bots when it starts.
+-- task.delay cannot be cancelled cleanly once it is waiting, so instead each
+-- wait remembers the token it was started with and gives up if a newer wait
+-- has replaced it.
+local function scheduleBotFill()
+    if not BotConfig.ENABLED then return end
+    fillToken += 1
+    local token = fillToken
+    task.delay(BotConfig.FILL_WAIT, function()
+        if token ~= fillToken then return end
+        if getQueueCount() >= 1 then
+            MatchManager.beginCountdown() -- no-op unless the state is WAITING
+        end
+    end)
+end
+
+-- Starts a countdown now if enough humans are queued, otherwise waits for bots
+local function tryStartMatch()
+    local count = getQueueCount()
+    if count >= MatchConfig.MIN_PLAYERS then
+        MatchManager.beginCountdown()
+    elseif count >= 1 then
+        scheduleBotFill()
+    end
+end
+
 -- ─────────────────────────────────────────
 -- PUBLIC API
 -- ─────────────────────────────────────────
+
+-- Called by MatchManager whenever the game returns to WAITING, so players
+-- who queued while a match was running are not left waiting forever
+function QueueManager.onWaiting()
+    tryStartMatch()
+end
 
 function QueueManager.isPlayerQueued(player : Player) : boolean
     return queuedPlayers[player.UserId] ~= nil
@@ -98,10 +133,8 @@ function QueueManager.joinQueue(player : Player)
     else
         QueueEvent:FireClient(player, { action = "QUEUE_JOINED" })
     end
-    
-    if getQueueCount() >= MatchConfig.MIN_PLAYERS then
-        MatchManager.beginCountdown()
-    end
+
+    tryStartMatch()
 end
 
 -- Voluntary leave (walked away) or disconnect

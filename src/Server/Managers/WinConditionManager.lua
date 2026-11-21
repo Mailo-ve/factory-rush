@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players           = game:GetService("Players")
 
 local MatchConfig       = require(ReplicatedStorage.Shared.Config.MatchConfig)
+local ParticipantService = require(game:GetService("ServerScriptService").Server.Services.ParticipantService)
 local MatchEvent        = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
 
 -- Lazy require for same reason as MachineService → EconomyService
@@ -42,7 +43,7 @@ local function checkForWinner(players : {Player}) : boolean
 
         if money >= MatchConfig.WIN_CONDITION then
             for _, matchPlayer in ipairs(players) do
-                MatchEvent:FireClient(matchPlayer, {
+                ParticipantService.fireClient(MatchEvent, matchPlayer, {
                     action      = "GAME_WON",
                     winnerName  = player.DisplayName,
                     winnerMoney = money,
