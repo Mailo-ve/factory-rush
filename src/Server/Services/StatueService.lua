@@ -1,7 +1,8 @@
 -- StatueService.lua
 -- Owns: statue ownership and the equipped statue (saved data), and every
 --       rule about buying and equipping them
--- Exposes: getDef, getOwned, getEquipped, sendState, buy, equip
+-- Exposes: getDef, getOwned, getEquipped, sendState, buy, equip,
+--          lockForMatch, startReveals, getMultiplier, release, releaseAll
 -- Saved data it uses: data.statues = { owned = {[id]: true}, equipped = id | false }
 -- Does not: validate client payload shapes (StatueEventHandler does), or
 --           build UI
@@ -16,8 +17,17 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local StatueConfig = require(ReplicatedStorage.Shared.Config.StatueConfig)
 local StatueEvent  = ReplicatedStorage.Shared.RemoteEvents.StatueEvent
 
-local PlayerDataService = require(ServerScriptService.Server.Services.PlayerDataService)
-local CurrencyService   = require(ServerScriptService.Server.Services.CurrencyService)
+local PlayerDataService   = require(ServerScriptService.Server.Services.PlayerDataService)
+local CurrencyService     = require(ServerScriptService.Server.Services.CurrencyService)
+local ParticipantService  = require(ServerScriptService.Server.Services.ParticipantService)
+local StatueSpawnService  = require(ServerScriptService.Server.Services.StatueSpawnService)
+local NotificationService = require(ServerScriptService.Server.Services.NotificationService)
+
+-- MachineService reads multipliers from this module, so requiring it at
+-- the top would be circular
+local function getMachineService()
+    return require(ServerScriptService.Server.Services.MachineService)
+end
 
 local StatueService = {}
 
@@ -26,6 +36,12 @@ local defsById = {}
 for _, def in ipairs(StatueConfig.STATUES) do
     defsById[def.id] = def
 end
+
+-- Per-match snapshot, keyed by UserId (bots included):
+-- { statueId, participant, active }. active turns true at the reveal;
+-- until then, and for anyone not in here, every multiplier is 1.
+local locked = {}
+local revealThread = nil
 
 -- ─────────────────────────────────────────
 -- PUBLIC API
@@ -99,6 +115,101 @@ function StatueService.equip(player : Player, statueId : string | false) : (bool
     data.statues.equipped = statueId
     PlayerDataService.save(player)
     return true, nil
+end
+
+-- ─────────────────────────────────────────
+-- MATCH: LOCK, REVEAL, BONUSES
+-- ─────────────────────────────────────────
+
+-- Snapshots each participant's statue at match start. Swapping statues
+-- after this point only affects the next match. Bots get the bot statue.
+function StatueService.lockForMatch(participants)
+    table.clear(locked)
+    for _, p in ipairs(participants) do
+        local statueId
+        if ParticipantService.isBot(p) then
+            statueId = StatueConfig.BOT_STATUE_ID
+        else
+            statueId = StatueService.getEquipped(p)
+        end
+        if statueId and defsById[statueId] then
+            locked[p.UserId] = { statueId = statueId, participant = p, active = false }
+        end
+    end
+end
+
+-- Product of every matching effect on the participant's active statue,
+-- clamped to the effect type's cap. 1 when there is nothing to apply.
+function StatueService.getMultiplier(participant, effectType : string, machineType : string?) : number
+    local record = participant and locked[participant.UserId]
+    if not (record and record.active) then return 1 end
+
+    local value = 1
+    for _, effect in ipairs(defsById[record.statueId].effects) do
+        if effect.type == effectType and (effect.machineType == nil or effect.machineType == machineType) then
+            value *= effect.value
+        end
+    end
+
+    local cap = StatueConfig.EFFECT_CAPS[effectType] or 0
+    return math.clamp(value, 1 - cap, 1 + cap)
+end
+
+local function revealOne(record, plotModel : Model)
+    local def = defsById[record.statueId]
+    if not StatueSpawnService.spawn(plotModel, def) then return end
+
+    record.active = true
+    getMachineService().recalculateIncome(record.participant)  -- income bonus shows now
+
+    local p = record.participant
+    if not ParticipantService.isHuman(p) or #def.effects == 0 then return end
+
+    NotificationService.notify(p, "Your " .. def.name .. " has awakened: " .. def.description, "info", 5)
+    local style = StatueConfig.RARITY_STYLE[def.rarity]
+    if style and style.announce then
+        for _, other in pairs(locked) do
+            if other.participant ~= p then
+                NotificationService.notify(other.participant, p.DisplayName .. "'s " .. def.name .. " has awakened", "info", 4)
+            end
+        end
+    end
+end
+
+-- Schedules the statue reveals. plotsByUserId: { [userId] = plotModel }.
+-- Plots reveal one after another so the moments do not overlap.
+function StatueService.startReveals(plotsByUserId)
+    StatueService.stopReveals()
+    revealThread = task.spawn(function()
+        task.wait(StatueConfig.REVEAL_DELAY)
+        for userId, record in pairs(locked) do
+            local plotModel = plotsByUserId[userId]
+            if plotModel and plotModel.Parent then
+                revealOne(record, plotModel)
+                task.wait(StatueConfig.REVEAL_STAGGER)
+            end
+        end
+        revealThread = nil
+    end)
+end
+
+function StatueService.stopReveals()
+    if revealThread and coroutine.running() ~= revealThread then
+        task.cancel(revealThread)
+    end
+    revealThread = nil
+end
+
+-- One participant left mid-match
+function StatueService.release(participant)
+    locked[participant.UserId] = nil
+end
+
+-- Match over: no more bonuses, no pending reveals. Models go away with
+-- the plots.
+function StatueService.releaseAll()
+    StatueService.stopReveals()
+    table.clear(locked)
 end
 
 return StatueService

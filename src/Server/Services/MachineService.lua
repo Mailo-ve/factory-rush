@@ -25,8 +25,17 @@ end
 local function getModifierManager()
     return require(ServerScriptService.Server.Managers.ModifierManager)
 end
+local function getStatueService()
+    return require(ServerScriptService.Server.Services.StatueService)
+end
 
 local MachineService = {}
+
+-- Match-wide modifier times the player's own statue bonus for one type
+local function getIncomeMultiplier(player, machineType : string) : number
+    return getModifierManager().getIncomeMultiplier(machineType)
+        * getStatueService().getMultiplier(player, "incomeMultiplier", machineType)
+end
 
 -- ─────────────────────────────────────────
 -- PRIVATE STATE
@@ -83,12 +92,11 @@ function MachineService.recalculateIncome(player : Player)
     if not machines then return end
 
     local PadService      = getPadService()
-    local ModifierManager = getModifierManager()
 
     local harvesterIncome = 0
     if machines.Harvester then
         local efficiency = PadService.getAverageEfficiency(player, "Harvester") / 100
-        local modifier    = ModifierManager.getIncomeMultiplier("Harvester")
+        local modifier    = getIncomeMultiplier(player, "Harvester")
         harvesterIncome    = machines.Harvester:getSelfIncome() * efficiency * modifier
     end
 
@@ -102,7 +110,7 @@ function MachineService.recalculateIncome(player : Player)
     local assemblerIncome = 0
     if machines.Assembler then
         local efficiency = PadService.getAverageEfficiency(player, "Assembler") / 100
-        local modifier    = ModifierManager.getIncomeMultiplier("Assembler")
+        local modifier    = getIncomeMultiplier(player, "Assembler")
         assemblerIncome    = machines.Assembler:getSelfIncome() * efficiency * modifier
     end
 
@@ -111,7 +119,7 @@ function MachineService.recalculateIncome(player : Player)
     local compoundBonus = 0
     if machines.Fabricator then
         local efficiency  = PadService.getAverageEfficiency(player, "Fabricator") / 100
-        local modifier     = ModifierManager.getIncomeMultiplier("Fabricator")
+        local modifier     = getIncomeMultiplier(player, "Fabricator")
         local compoundRate = machines.Fabricator:getCompoundRate() * efficiency * modifier
         compoundBonus       = baseIncome * compoundRate
     end
@@ -206,7 +214,9 @@ function MachineService.purchaseUpgrade(
         return false, "every " .. machineType .. " you own is already upgraded"
     end
 
-    local cost               = machine:getUpgradeCost()
+    -- a statue can discount upgrades; floor so the price stays a whole number
+    local cost               = math.floor(machine:getUpgradeCost()
+        * getStatueService().getMultiplier(player, "upgradeCostMultiplier"))
     local EconomyService     = getEconomyService()
 
     if not EconomyService.canAfford(player, cost) then

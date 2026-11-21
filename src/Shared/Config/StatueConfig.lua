@@ -37,6 +37,30 @@ return {
 
     RARITY_ORDER = { "Common", "Uncommon", "Rare", "Legendary" },
 
+    -- Folder of statue models (each needs a PrimaryPart)
+    MODELS_FOLDER = "StatueModels",            -- in ServerStorage
+    PEDESTAL_PART = "VictoryMachine",          -- in each plot
+
+    -- Statues (and their bonuses) appear this long after the match starts,
+    -- so the reveal is a moment everyone notices. Bonuses are still locked
+    -- at match start; they switch on at the reveal.
+    REVEAL_DELAY   = 60,     -- seconds after match start
+    REVEAL_STAGGER = 1.2,    -- seconds between plots, so reveals do not overlap
+    RISE_DURATION  = 2.5,    -- seconds the statue takes to rise out of the pedestal
+
+    -- Per-rarity look of the reveal. Used for the placeholder too.
+    --   sparks: spark burst   lightning: bolts from the sky
+    --   announce: tell everyone in the match, not just the owner
+    RARITY_STYLE = {
+        Common    = { color = Color3.fromRGB(150, 150, 150), glow = false, sparks = false, lightning = 0, announce = false },
+        Uncommon  = { color = Color3.fromRGB(90, 190, 110),  glow = false, sparks = true,  lightning = 0, announce = false },
+        Rare      = { color = Color3.fromRGB(80, 150, 255),  glow = true,  sparks = true,  lightning = 2, announce = true },
+        Legendary = { color = Color3.fromRGB(255, 196, 60),  glow = true,  sparks = true,  lightning = 5, announce = true },
+    },
+
+    -- Used when ServerStorage.StatueModels has no model for a statue yet
+    PLACEHOLDER_SIZE = Vector3.new(4, 7, 4),
+
     -- Display order in the shop follows this list
     STATUES = {
         {

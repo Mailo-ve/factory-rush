@@ -30,6 +30,7 @@ local EventManager          = require(ServerScriptService.Server.Managers.EventM
 
 local ParticipantService    = require(ServerScriptService.Server.Services.ParticipantService)
 local BotManager            = require(ServerScriptService.Server.Managers.BotManager)
+local StatueService         = require(ServerScriptService.Server.Services.StatueService)
 
 local MatchManager = {}
 
@@ -147,6 +148,7 @@ local function cleanupPlayer(player : Player, isWinner : boolean)
     MachineSpawnService.removePlayer(player)
     MachineService.removePlayer(player)
     getKeyMachineService().removePlayer(player)
+    StatueService.release(player)
     activePlayers[player.UserId] = nil
 end
 
@@ -165,6 +167,7 @@ local function endMatch(winnerPlayer : Player?)
     PadService.stopDecayTick()
     WinConditionManager.stopChecking()
     ModifierManager.clearModifier()
+    StatueService.releaseAll()   -- bonuses off, pending reveals cancelled
 
     if matchTimerThread and coroutine.running() ~= matchTimerThread then
         task.cancel(matchTimerThread)
@@ -221,11 +224,16 @@ local function startMatch(players : {Player})
 
     PlotManager.initPlots(MatchConfig.PLOT_IDS)
 
+    -- statues are locked now so a mid-match swap only affects the next match
+    StatueService.lockForMatch(players)
+    local plotsByUserId = {}
+
     for _, player in ipairs(players) do
         local plotId    = PlotManager.assignPlot(player)
         local plotModel = PlotSetup.spawnPlot(player, plotId)
 
         if plotModel then
+            plotsByUserId[player.UserId] = plotModel
             MachineSpawnService.initPlayer(player, plotModel)
             -- bots get a body from BotManager instead of a teleport, and
             -- have no inventory, so they skip the key machine
@@ -247,6 +255,7 @@ local function startMatch(players : {Player})
     ResourceService.startSpawning()
     EventManager.startEvents()
     BotManager.startBots()
+    StatueService.startReveals(plotsByUserId)
 
     -- Start win detection, passing endMatch as the callback
     -- WinConditionManager calls this when a player crosses WIN_CONDITION

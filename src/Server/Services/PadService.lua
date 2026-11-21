@@ -67,8 +67,12 @@ end
 --   3. If decaying, lose one tick's worth of efficiency, clamped at the floor
 -- A pad already at/below breakdown efficiency is left alone — only
 -- servicing brings it back up, it does not recover on its own.
-local function decayAllPads(maintenanceMultiplier : number)
-    for _, pads in pairs(playerPads) do
+local function decayAllPads(matchMultiplier : number)
+    local StatueService = require(ServerScriptService.Server.Services.StatueService)
+    for userId, pads in pairs(playerPads) do
+        -- the match modifier applies to everyone; a statue only to its owner
+        local maintenanceMultiplier = matchMultiplier * StatueService.getMultiplier(
+            ParticipantService.getByUserId(userId), "maintenanceMultiplier")
         for _, record in pairs(pads) do
             if record.state == PadState.ACTIVE
                 and record.efficiency > MaintenanceConfig.BREAKDOWN_EFFICIENCY

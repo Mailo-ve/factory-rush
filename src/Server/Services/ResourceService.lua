@@ -88,7 +88,10 @@ local function createNode(
         if claimed then return end
         claimed = true
 
-        getEconomyService().addMoney(player, payout)
+        -- the prompt shows the base payout; a statue bonus is the collector's own
+        local StatueService = require(ServerScriptService.Server.Services.StatueService)
+        getEconomyService().addMoney(player, math.floor(
+            payout * StatueService.getMultiplier(player, "resourceMultiplier")))
         onCollected(node)
         node:Destroy()
     end)
