@@ -422,8 +422,6 @@ local function collectUIReferences()
     ui.eventBannerTitle    = ui.eventBannerCard:WaitForChild("Title")
     ui.eventBannerSubtitle = ui.eventBannerCard:WaitForChild("Subtitle")
 
-    ui.blackoutScreen      = playerGui:WaitForChild("BlackoutScreen")
-
     -- StatsPanel
     local statsPanel            = hud:WaitForChild("StatsPanel")
     ui.statsPanel               = statsPanel

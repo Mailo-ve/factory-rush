@@ -36,5 +36,6 @@ return {
         name        = "Factory Evacuation",
         description = "Alarms are sounding! Evacuate to the marked safe zone immediately.",
         duration    = 15,
+        safeZoneHeight = 30,   -- how far above/below the part still counts as inside (jumping)
     },
 }

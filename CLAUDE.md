@@ -1,17 +1,29 @@
 # Factory Rush: notes for Claude Code
 
-Multiplayer Roblox tycoon built by a CS student (UTEP) as a resume project. The owner wants to
-**learn**, so explain what you do and why. Players queue in a lobby, get a plot in a shared
+Multiplayer Roblox tycoon by a CS student (UTEP). Players queue in a lobby, get a plot in a shared
 fenced field, build and upgrade machines to earn money, and the first to the win amount takes the
 match. Server-authoritative. Mid-match world events add chaos.
 
+## Goals right now
+1. **Finish a game that engages players and earns some Robux.** The foundation (matches, economy,
+   events, purchases) is done. The focus is the map and visuals, bots so lobbies are never empty,
+   engagement hooks (daily rewards, progression, cosmetics, events), and a polished game page.
+2. **It is still a resume project.** Keep the code clean and the architecture rules below intact so
+   the owner can explain it in an interview. Do not pile hacks on top of the structure.
+
 ## How to work with me
-- **Explain, then ask before big changes.** For anything large or risky (new systems, refactors,
-  changes to gameplay rules, bulk edits in Studio), describe the plan and the code you will touch,
-  then wait for a yes. Small, obvious fixes are fine to just do and report.
-- Explain the reasoning in plain terms. I am learning Lua and architecture, not just collecting code.
+I want to move fast and still keep learning. Do the work, but teach as you go.
+- **Small and medium changes: just do them**, then give a short report: what changed, why, and what
+  to check in the diff. One or two sentences of reasoning per change is enough.
+- **Ask first, with the plan, for:** a new system or manager, anything that changes gameplay rules
+  or balance, anything touching purchases, Robux prices, saved data (DataStore shape), or the
+  Studio objects listed below, and any deletion. Describe the approach and the files, then wait.
+- When you use a Luau or Roblox concept that is not obvious (a metatable, a race condition, a
+  service), add a 1-3 line explanation. Skip anything I have already seen in this repo.
+- End bigger tasks with "what I would review": the 2-3 files or functions worth reading carefully.
 - No emojis in code, UI text, or commit messages.
-- When you are unsure what I want, ask one short question instead of guessing.
+- If a request is ambiguous, ask one short question instead of guessing.
+- Tell me when something I asked for is a bad idea, and say why.
 
 ## Git
 - Commit locally in small steps. **Never push.** I review and push myself.
@@ -24,6 +36,8 @@ match. Server-authoritative. Mid-match world events add chaos.
   `src/Client` -> StarterPlayer.StarterPlayerScripts.Client.
 - **World geometry lives in the .rbxl place file, not in git.** Rojo only syncs scripts. Never
   overwrite scripts through the Studio connection; edit script files in the repo.
+- If a change does not show up in Studio, Rojo is probably not connected or not serving. Check that
+  first before debugging the code.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
   KeyMachine, Notification, PlotSetup), `Network/` (RemoteEvent setup and handlers).
@@ -32,7 +46,8 @@ match. Server-authoritative. Mid-match world events add chaos.
 
 ## Architecture rules (keep these)
 - **Server decides everything.** The client displays and requests; it never decides money,
-  queue membership, match start/end, plots, or purchases. Validate every RemoteEvent on the server.
+  queue membership, match start/end, plots, rewards, or purchases. Validate every RemoteEvent on the
+  server.
 - Managers / Services / EventHandlers each have one clear owner. No duplicate sources of truth.
   Do not put matchmaking or game logic in `Main.server.lua`; it only wires `init()` calls in order.
 - **No hardcoded gameplay numbers.** Values live in `src/Shared/Config/*`. Read the config files
@@ -40,6 +55,8 @@ match. Server-authoritative. Mid-match world events add chaos.
 - Match flow: WAITING -> COUNTDOWN -> PLAYING -> ENDING -> WAITING. One match per server.
 - Developer products: `ProcessReceipt` is set once in `PurchaseService.init()`. Record the purchase
   ID before granting the item so receipts stay idempotent.
+- Anything new that grants value (daily reward, cosmetic, spin) must be granted by the server and
+  saved through the existing data services, and must be safe against double-claiming.
 
 ## Luau gotchas I have hit repeatedly
 - `local` is not hoisted: define a function before the code that calls it.
@@ -47,6 +64,8 @@ match. Server-authoritative. Mid-match world events add chaos.
 - `task.cancel` on the currently running thread errors. Guard with `coroutine.running() ~= thread`.
 - Circular `require`s: use a lazy getter function, not a top-level require.
 - `ScreenGui` uses `.Enabled`; `Frame` uses `.Visible`.
+- `WaitForChild` on something that never exists does not error. It yields forever with one warning
+  ("Infinite yield possible"), which silently blocks everything after it. Watch for leftovers.
 - ProximityPrompt `RequiresLineOfSight` defaults to true. Set it false for machine prompts.
 - A `.server.lua` file cannot be `require`d. Shared code must be a ModuleScript.
 - Studio DataStore needs "Enable Studio Access to API Services" turned on.
@@ -58,6 +77,7 @@ match. Server-authoritative. Mid-match world events add chaos.
   Pads are named like `HarvesterPad1`. Only parts named `Platform` count for Floor Is Lava.
 - `ServerStorage.MachineModels.<MachineType>` (model with PrimaryPart).
 - `workspace.ResourceSpawnPoints`, `PowerSupplyA`, `PowerSupplyB`, `SafeZone` (events).
+  `SafeZone` is a long flat strip. The evacuation check is a rectangle in the part's local space.
 - Do not rename, delete, or reparent these without asking.
 
 ## The world: lobby and field
@@ -82,17 +102,32 @@ match. Server-authoritative. Mid-match world events add chaos.
   you did not create. Do not touch the gameplay-critical objects above beyond what I ask.
 - Wrap larger edits in `ChangeHistoryService` waypoints so Ctrl+Z undoes them in one step.
 - Work one zone at a time. Take a screenshot after a finished piece, not after every tweak.
-  Screenshots and large scene dumps use the most of my usage allowance. Prefer small queries.
+  Screenshots and large scene dumps use the most of my usage allowance (I am on a $20 plan).
+  Prefer small queries.
 - After running a script, read the Studio output for errors before saying it worked.
 - Keep generated parts reasonable (mobile players matter). Mention if a change adds a lot of parts.
 
-## Monetization (read before touching)
+## Monetization and engagement
 - Disaster Key is a Developer Product that grants an item; players also earn one every 5 wins.
   Keys are used at the per-plot `KeyMachine` and trigger a random world event.
 - No trading or gifting exists (the product is declared as having none). If that ever changes,
   Roblox price-level checks must be added first.
+- Roblox has rules about paid random items. A free daily spin is safe; **do not add any Robux-paid
+  random reward without checking current Roblox policy and asking me first.**
+- Keep rewards fair: cosmetics and chaos items are fine to sell, direct match-winning advantages
+  are not.
 
-## Not done yet / ideas
-- Daily rewards, cosmetics, roulette, leaderboard boards wiring, extra key types, easter eggs.
-- Balance pass: upgrade Branch A vs B.
-- Full end-to-end playtest of queue -> match -> win -> return to lobby.
+## Roadmap (rough order)
+1. Finish the lobby and open-city map.
+2. Bots so a lobby can always start a match (design agreed in conversation; see below).
+3. Daily rewards with a streak, then XP/levels and win titles.
+4. Cosmetics (trails, machine skins, nameplates), then lobby vendors for them.
+5. Leaderboard boards wired to real data.
+6. Weekly rotating modifiers and seasonal events; game page icon, thumbnails and description.
+7. Balance pass (upgrade Branch A vs B) and a full end-to-end playtest of the whole loop.
+
+## Bots (decided direction, details to be designed before building)
+- Two or three AI "players" with different strategies, used to fill a match when too few humans
+  queue. They go through the same server systems as players (plots, economy, machines) so there is
+  one source of truth. Design questions (when they fill, whether they count toward progression, how
+  they are labeled) get settled with me before implementation.

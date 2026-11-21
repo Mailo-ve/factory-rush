@@ -233,7 +233,6 @@ EVENT_HANDLERS.FactoryEvacuation = {
         end
 
         instance.data.safeZone = safeZone
-        instance.data.radius    = math.max(safeZone.Size.X, safeZone.Size.Z) / 2
 
         MatchEvent:FireAllClients({ action = "EVACUATION_START" })
     end,
@@ -243,16 +242,22 @@ EVENT_HANDLERS.FactoryEvacuation = {
         if forced then return end
 
         local safeZone = instance.data.safeZone
-        local radius    = instance.data.radius
-        local PlotSetup  = getPlotSetup()
+        local halfX    = safeZone.Size.X / 2
+        local halfZ    = safeZone.Size.Z / 2
+        local height   = instance.event.safeZoneHeight
+        local PlotSetup = getPlotSetup()
 
         for _, player in ipairs(getMatchPlayers()) do
             local character = player.Character
-            local rootPart    = character and character:FindFirstChild("HumanoidRootPart")
+            local rootPart  = character and character:FindFirstChild("HumanoidRootPart")
 
             if rootPart then
-                local offset = rootPart.Position - safeZone.Position
-                if Vector2.new(offset.X, offset.Z).Magnitude > radius then
+                -- position relative to the part, so rotation is handled for us
+                local rel = safeZone.CFrame:PointToObjectSpace(rootPart.Position)
+                local inside = math.abs(rel.X) <= halfX
+                    and math.abs(rel.Z) <= halfZ
+                    and math.abs(rel.Y) <= height
+                if not inside then
                     PlotSetup.killAndRespawnAtPlot(player)
                 end
             end
