@@ -1,10 +1,20 @@
 -- DataService.lua
--- Owns: all DataStore read and write operations
--- Exposes: loadPlayerData, savePlayerData
--- Does not: know what the data means, make game decisions,
---           interact with any other service
+-- Owns: the DataStore layer: the ProfileStore, the save template, and
+--       starting a session for a player
+-- Exposes: startSession
+-- Does not: know what the data means, make game decisions, or keep
+--           per-player state (PlayerDataService holds the sessions)
+--
+-- Session locking: ProfileStore marks a save as "in use" by one server.
+-- If a player hops servers quickly, the new server waits for the old one
+-- to finish its last save (or takes over a crashed server's lock) before
+-- loading. Without this, two servers can both write the same save and
+-- one overwrites the other: lost Scrap, or a statue bought twice.
 
-local DataStoreService  = game:GetService("DataStoreService")
+local Players             = game:GetService("Players")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local ProfileStore = require(ServerScriptService.Server.Packages.ProfileStore)
 
 local DataService = {}
 
@@ -12,134 +22,54 @@ local DataService = {}
 -- PRIVATE STATE
 -- ─────────────────────────────────────────
 
--- The DataStore bucket this game writes to
--- Changing this string creates a fresh store — useful for wiping test data
-local STORE_NAME    = "FactoryRush_v1"
-local playerStore   = DataStoreService:GetDataStore(STORE_NAME)
+-- The DataStore this game writes to. v1 was the plain SetAsync format,
+-- which ProfileStore cannot read, so profiles start in a new store.
+-- Changing this string starts everyone from the template again.
+local STORE_NAME = "FactoryRush_v2"
 
--- Retry configuration
--- Roblox DataStore calls can fail transiently under load
--- We retry up to MAX_RETRIES times before giving up
-local MAX_RETRIES   = 3
-local RETRY_DELAY   = 2     -- seconds between retries
+-- What a brand-new save looks like. Reconcile() copies any key missing
+-- from an older save out of here, so adding a field is just adding it here.
+-- Use false (never nil) for "empty" values so the key survives the save.
+local TEMPLATE = {
+    savedWins          = 0,
+    items              = {},   -- [itemName] = count
+    grantedPurchaseIds = {},   -- [PurchaseId] = true, makes receipts idempotent
+    currencies         = {},   -- [currencyId] = balance
+    -- lastClaimDay 0 = never claimed (day 0 is 1 Jan 1970)
+    dailyReward        = { lastClaimDay = 0, streak = 0 },
+    statues            = { owned = {}, equipped = false },
+}
 
--- ─────────────────────────────────────────
--- PRIVATE FUNCTIONS
--- ─────────────────────────────────────────
+local store = ProfileStore.New(STORE_NAME, TEMPLATE)
 
--- Builds the DataStore key for a player
--- Using UserId (not DisplayName) so the key never changes
--- if a player changes their Roblox username
 local function getKey(player : Player) : string
+    -- UserId, not the name, so the key never changes
     return "player_" .. player.UserId
-end
-
--- Wraps a DataStore call with retry logic
--- operation: a function that performs the actual DataStore call
--- Returns the result on success, nil on total failure
-local function withRetry(operation : () -> any) : any
-    local attempts  = 0
-    local success   = false
-    local result    = nil
-
-    while attempts < MAX_RETRIES and not success do
-        attempts = attempts + 1
-        success, result = pcall(operation)
-
-        if not success then
-            warn(
-                "DataService: DataStore call failed (attempt " ..
-                attempts .. "/" .. MAX_RETRIES .. "): " ..
-                tostring(result)
-            )
-
-            if attempts < MAX_RETRIES then
-                task.wait(RETRY_DELAY)
-            end
-        end
-    end
-
-    if not success then
-        warn("DataService: all retries exhausted, operation failed")
-        return nil
-    end
-
-    return result
-end
-
--- Returns a default data table for a brand new player
--- Used when no saved data exists in the DataStore
-local function getDefaultData() : {savedWins : number, items : {[string]: number}, grantedPurchaseIds : {[string]: boolean}}
-    return {
-        savedWins           = 0,
-        items                = {},
-        grantedPurchaseIds    = {},
-        currencies             = {},
-        dailyReward             = { lastClaimDay = 0, streak = 0 },
-        statues                  = { owned = {}, equipped = false },
-    }
 end
 
 -- ─────────────────────────────────────────
 -- PUBLIC API
 -- ─────────────────────────────────────────
 
--- Loads a player's persisted data from the DataStore
--- Returns saved data on success, default data if none exists,
--- and default data on failure (so the game always has something to work with)
--- Called by MatchManager when a player joins
-function DataService.loadPlayerData(player : Player) : {savedWins : number}
-    local key = getKey(player)
-
-    local data = withRetry(function()
-        return playerStore:GetAsync(key)
-    end)
-
-    -- GetAsync returns nil if the key has never been written
-    -- In that case we give the player fresh default data
-    if data == nil then
-        return getDefaultData()
+-- Starts (and locks) the player's save. Yields until loaded; can take a
+-- while if another server still holds the lock. Returns the profile, or
+-- nil if it could not be loaded or the player left while waiting.
+-- profile.Data is the save table; ProfileStore auto-saves it, and saves
+-- it a last time when the session ends.
+function DataService.startSession(player : Player)
+    local profile = store:StartSessionAsync(getKey(player), {
+        -- stop waiting for the lock if the player already left
+        Cancel = function()
+            return player.Parent ~= Players
+        end,
+    })
+    if not profile then
+        return nil
     end
 
-    return data
-end
-
--- Saves a player's data to the DataStore
--- data: table matching the shape returned by loadPlayerData
--- Returns true on success, false on total failure
--- Called by MatchManager at match end and when a player leaves
-function DataService.savePlayerData(player : Player, data : {savedWins : number}) : boolean
-    local key       = getKey(player)
-    local succeeded = false
-
-    local attempts  = 0
-
-    while attempts < MAX_RETRIES and not succeeded do
-        attempts = attempts + 1
-        local ok, err = pcall(function()
-            playerStore:SetAsync(key, data)
-        end)
-
-        if ok then
-            succeeded = true
-        else
-            warn(
-                "DataService.savePlayerData: attempt " ..
-                attempts .. "/" .. MAX_RETRIES ..
-                " failed for " .. player.DisplayName ..
-                ": " .. tostring(err)
-            )
-            if attempts < MAX_RETRIES then
-                task.wait(RETRY_DELAY)
-            end
-        end
-    end
-
-    if not succeeded then
-        warn("DataService.savePlayerData: all retries exhausted for " .. player.DisplayName)
-    end
-
-    return succeeded
+    profile:AddUserId(player.UserId)   -- links the save to the user (GDPR deletion requests)
+    profile:Reconcile()                -- fill in fields added since this save was made
+    return profile
 end
 
 return DataService

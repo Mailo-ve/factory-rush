@@ -25,6 +25,10 @@ end
 
 local PurchaseService = {}
 
+-- Seconds a receipt waits for its save before giving up; Roblox then
+-- retries the receipt later, and the retry finds it already granted
+local RECEIPT_SAVE_TIMEOUT = 15
+
 local function findProduct(productId : number)
     for _, product in ipairs(ProductConfig) do
         if product.productId == productId then
@@ -46,9 +50,25 @@ local function processReceipt(receiptInfo)
         return Enum.ProductPurchaseDecision.NotProcessedYet
     end
 
-    -- Already granted (a retried receipt): confirm without granting twice
-    if data.grantedPurchaseIds[receiptInfo.PurchaseId] then
-        return Enum.ProductPurchaseDecision.PurchaseGranted
+    local purchaseId = receiptInfo.PurchaseId
+
+    -- Only tell Roblox "granted" once the save that holds this purchase is
+    -- on the DataStore. If the server crashed before that, Roblox retries
+    -- the receipt on the next server, where the item was never saved.
+    local function confirmSaved()
+        local saved = getPlayerDataService().saveAndConfirm(player, function(lastSaved)
+            return lastSaved.grantedPurchaseIds[purchaseId] == true
+        end, RECEIPT_SAVE_TIMEOUT)
+        if saved then
+            return Enum.ProductPurchaseDecision.PurchaseGranted
+        end
+        return Enum.ProductPurchaseDecision.NotProcessedYet
+    end
+
+    -- Already granted (a retried receipt, or a grant still saving):
+    -- never grant twice, just make sure it is saved
+    if data.grantedPurchaseIds[purchaseId] then
+        return confirmSaved()
     end
 
     local product = findProduct(receiptInfo.ProductId)
@@ -62,16 +82,15 @@ local function processReceipt(receiptInfo)
         return Enum.ProductPurchaseDecision.NotProcessedYet
     end
 
-    -- Record the purchase BEFORE granting, so the grant's own save
-    -- writes both together in a single DataStore write. A crash can
-    -- then never leave "granted but not recorded" (a double-grant on
-    -- retry). Every grant path must save, and InventoryService does.
-    data.grantedPurchaseIds[receiptInfo.PurchaseId] = true
+    -- Record the purchase BEFORE granting, so any save that has the item
+    -- also has the purchase id. A crash can then never leave "granted but
+    -- not recorded" (a double-grant on retry).
+    data.grantedPurchaseIds[purchaseId] = true
 
     getInventoryService().grantItem(player, product.grantValue, product.grantAmount)
     getNotificationService().notify(player, product.name .. " added to your inventory!", "info")
 
-    return Enum.ProductPurchaseDecision.PurchaseGranted
+    return confirmSaved()
 end
 
 function PurchaseService.init()
