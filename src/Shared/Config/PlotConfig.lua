@@ -46,6 +46,7 @@ return {
     -- ── ProximityPrompt settings ──────────────────────────────────────────
     PROMPT_DISTANCE = 8,            -- studs, how close player must be
     PROMPT_HOLD_DURATION = 0,       -- seconds held before triggering
+    QUEUE_LEAVE_CHECK_DELAY = 0.5,  -- seconds after leaving the queue gate before the queue spot is dropped
                                     -- 0 = instant on press
 
     -- ── Empty pad prompt text ─────────────────────────────────────────────

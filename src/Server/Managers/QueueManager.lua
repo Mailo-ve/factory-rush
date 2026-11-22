@@ -185,12 +185,25 @@ function QueueManager.init()
 
     -- Walking away from the queue area cancels it automatically —
     -- covers the doc's "leave the queue area" cancel method
+    -- TouchEnded fires per body part (a hand swinging out of the volume),
+    -- so only leave once no part of the character is inside any more.
+    -- The check waits a moment: the character's position is replicated
+    -- from its client and can lag the touch event, so checking at once
+    -- can still see the player inside.
     queueArea.TouchEnded:Connect(function(otherPart : BasePart)
         local character = otherPart.Parent
         local player = character and Players:GetPlayerFromCharacter(character)
-        if player and QueueManager.isPlayerQueued(player) then
-            QueueManager.leaveQueue(player)
-        end
+        if not (player and QueueManager.isPlayerQueued(player)) then return end
+
+        task.delay(PlotConfig.QUEUE_LEAVE_CHECK_DELAY, function()
+            if not (QueueManager.isPlayerQueued(player) and character.Parent) then return end
+            local params = OverlapParams.new()
+            params.FilterType = Enum.RaycastFilterType.Include
+            params.FilterDescendantsInstances = { character }
+            if #workspace:GetPartsInPart(queueArea, params) == 0 then
+                QueueManager.leaveQueue(player)
+            end
+        end)
     end)
 
     Players.PlayerRemoving:Connect(function(player : Player)
