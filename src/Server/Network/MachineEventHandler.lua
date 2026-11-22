@@ -8,6 +8,7 @@ local MachineConfig = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local GameState     = require(ReplicatedStorage.Shared.State.GameState)
 local MachineEvent  = ReplicatedStorage.Shared.RemoteEvents.MachineEvent
 local MachineService = require(ServerScriptService.Server.Services.MachineService)
+local OverdriveService = require(ServerScriptService.Server.Services.OverdriveService)
 
 local function getMatchManager()
     return require(ServerScriptService.Server.Managers.MatchManager)
@@ -99,10 +100,26 @@ local function handleService(player, payload)
     end
 end
 
+-- No payload fields: it always buys the next level. The player must be
+-- a participant (not just anyone while a match runs). The state is sent
+-- back either way, so the client's button never stays stuck waiting.
+local function handleOverdrive(player, payload)
+    if not getMatchManager().isPlayerInMatch(player) then return end
+    if not isPlayerInMatch(player) then return end
+
+    local success, reason = OverdriveService.purchase(player)
+    if not success then
+        warn("MachineEventHandler.OVERDRIVE: failed for "
+            .. player.DisplayName .. ": " .. tostring(reason))
+    end
+    OverdriveService.sendState(player)
+end
+
 local actionHandlers = {
-    BUILD   = handleBuild,
-    UPGRADE = handleUpgrade,
-    SERVICE = handleService,
+    BUILD     = handleBuild,
+    UPGRADE   = handleUpgrade,
+    SERVICE   = handleService,
+    OVERDRIVE = handleOverdrive,
 }
 
 function MachineEventHandler.init()

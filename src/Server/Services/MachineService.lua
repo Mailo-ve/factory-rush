@@ -31,6 +31,9 @@ end
 local function getStatueService()
     return require(ServerScriptService.Server.Services.StatueService)
 end
+local function getOverdriveService()
+    return require(ServerScriptService.Server.Services.OverdriveService)
+end
 
 local MachineService = {}
 
@@ -127,7 +130,8 @@ function MachineService.recalculateIncome(player : Player)
         compoundBonus       = baseIncome * compoundRate
     end
 
-    local totalIncome = baseIncome + compoundBonus
+    -- Overdrive levels boost everything the factory makes
+    local totalIncome = (baseIncome + compoundBonus) * getOverdriveService().getMultiplier(player)
     getEconomyService().setCurrentIncome(player, math.floor(totalIncome))
 end
 

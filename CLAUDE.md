@@ -40,7 +40,8 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   first before debugging the code.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
-  KeyMachine, Notification, PlotSetup), `Network/` (RemoteEvent setup and handlers),
+  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats), `Network/` (RemoteEvent
+  setup and handlers),
   `Packages/` (vendored third-party code: ProfileStore, Apache 2.0, license in `docs/third-party/`;
   do not edit it, replace the file to upgrade).
 - Saves: ProfileStore with session locking. `DataService` owns the store and the save template

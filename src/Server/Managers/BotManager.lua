@@ -20,6 +20,7 @@ local BotConfig         = require(ReplicatedStorage.Shared.Config.BotConfig)
 local MatchConfig       = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local MachineConfig     = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local MaintenanceConfig = require(ReplicatedStorage.Shared.Config.MaintenanceConfig)
+local OverdriveConfig   = require(ReplicatedStorage.Shared.Config.OverdriveConfig)
 local PadState          = require(ReplicatedStorage.Shared.State.PadState)
 
 local ParticipantService = require(ServerScriptService.Server.Services.ParticipantService)
@@ -38,6 +39,9 @@ local function getPadService()
 end
 local function getPlotManager()
     return require(ServerScriptService.Server.Managers.PlotManager)
+end
+local function getOverdriveService()
+    return require(ServerScriptService.Server.Services.OverdriveService)
 end
 local function getPlotSetup()
     return require(ServerScriptService.Server.Services.PlotSetup)
@@ -213,6 +217,24 @@ local function findFallback(bot)
     return nil
 end
 
+-- Buys Overdrive only while it reaches the win amount sooner. With
+-- income i, money m, win W and relative gain g, banking takes (W-m)/i
+-- and buying takes (W-m+cost)/(i*(1+g)); buying wins when
+-- cost < (W-m)*g. So bots invest early and bank near the end.
+local function findOverdrive(bot)
+    local OverdriveService = getOverdriveService()
+    local cost = OverdriveService.getNextCost(bot)
+    local money = getEconomyService().getMoney(bot)
+    if not cost or money < cost then return nil end
+
+    local bonus = OverdriveConfig.INCOME_BONUS_PER_LEVEL
+    local gain  = bonus / (1 + bonus * OverdriveService.getLevel(bot))
+    if cost < (MatchConfig.WIN_CONDITION - money) * gain * OverdriveConfig.BOT_EAGERNESS then
+        return { action = "OVERDRIVE" }
+    end
+    return nil
+end
+
 local function decide(bot)
     local repair = findRepair(bot)
     if repair then return repair end
@@ -228,7 +250,8 @@ local function decide(bot)
         end
     end
 
-    return findFallback(bot)
+    -- build order done: machines first (cheaper per income), then Overdrive
+    return findFallback(bot) or findOverdrive(bot)
 end
 
 -- Runs the chosen action through the same MachineService calls a
@@ -243,6 +266,8 @@ local function perform(bot, act)
         ok = MachineService.purchaseUpgrade(bot, act.machineType, act.branch, act.padId)
     elseif act.action == "SERVICE" then
         ok = MachineService.serviceMachine(bot, act.padId)
+    elseif act.action == "OVERDRIVE" then
+        ok = getOverdriveService().purchase(bot)
     end
 
     -- advance the build order only when the planned step actually happened
@@ -260,7 +285,8 @@ local function think(bot)
     end
 
     bot.busy = true
-    local pad = getPadPart(bot, act.padId)
+    -- Overdrive has no pad, so the bot just pauses briefly and buys
+    local pad = act.padId and getPadPart(bot, act.padId)
     local function onArrive()
         -- the match may have ended while the bot was walking
         if bot.active then

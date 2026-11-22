@@ -83,6 +83,8 @@ function MatchStatsService.begin(participants)
             spent         = 0,
             lastPurchaseAt = nil,
             lastUpgradeAt  = nil,
+            overdrives    = 0,
+            lastOverdriveAt = nil,
             samples       = {},             -- one per STATS_SAMPLE_INTERVAL
         }
     end
@@ -95,8 +97,8 @@ function MatchStatsService.begin(participants)
     end)
 end
 
--- kind: "machine" or "upgrade". Called by MachineService after a
--- purchase succeeds.
+-- kind: "machine", "upgrade" or "overdrive". Called by MachineService
+-- and OverdriveService after a purchase succeeds.
 function MatchStatsService.recordPurchase(participant, kind : string, cost : number)
     local record = match and match.participants[participant.UserId]
     if not record then return end
@@ -105,6 +107,9 @@ function MatchStatsService.recordPurchase(participant, kind : string, cost : num
     if kind == "upgrade" then
         record.upgrades += 1
         record.lastUpgradeAt = elapsed()
+    elseif kind == "overdrive" then
+        record.overdrives += 1
+        record.lastOverdriveAt = elapsed()
     else
         record.purchases += 1
         record.lastPurchaseAt = elapsed()
@@ -132,12 +137,13 @@ function MatchStatsService.finish(winner)
         local earned = final and (final + r.spent - MatchConfig.STARTING_MONEY)
 
         table.insert(lines, string.format(
-            "%s%s: final %s, income %s/s, earned %s, spent %s | machines %d (last %s), upgrades %d (last %s)%s",
+            "%s%s: final %s, income %s/s, earned %s, spent %s | machines %d (last %s), upgrades %d (last %s), overdrive Lv %d (last %s)%s",
             r.name, r.isBot and " [bot]" or "",
             final and formatMoney(final) or "-", income and formatMoney(income) or "-",
             earned and formatMoney(earned) or "-", formatMoney(r.spent),
             r.purchases, formatTime(r.lastPurchaseAt),
             r.upgrades, formatTime(r.lastUpgradeAt),
+            r.overdrives, formatTime(r.lastOverdriveAt),
             r.active and "" or " (left early)"))
 
         local curve = {}

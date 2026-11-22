@@ -323,6 +323,34 @@ local function buildMoneyDisplay(hud)
         13, COLORS.subtext, FONTS.body)
 end
 
+-- Overdrive: repeatable +income purchase, right under the money display.
+-- OverdriveController fills in the level and price.
+local function buildOverdriveButton(hud)
+    local button = makeButton(hud, "OverdriveButton", "",
+        UDim2.new(0.5, -100, 0, 98),
+        UDim2.new(0, 200, 0, 46),
+        COLORS.buttonBranch)
+
+    local stroke     = Instance.new("UIStroke")
+    stroke.Name      = "Stroke"
+    stroke.Color     = COLORS.gold
+    stroke.Thickness = 2
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent    = button
+
+    local title = makeLabel(button, "TitleLabel", "OVERDRIVE  Lv 0",
+        UDim2.new(0, 0, 0, 4),
+        UDim2.new(1, 0, 0, 20),
+        15, COLORS.text, FONTS.header)
+    title.TextXAlignment = Enum.TextXAlignment.Center
+
+    local detail = makeLabel(button, "DetailLabel", "",
+        UDim2.new(0, 0, 0, 24),
+        UDim2.new(1, 0, 0, 18),
+        12, COLORS.text, FONTS.body)
+    detail.TextXAlignment = Enum.TextXAlignment.Center
+end
+
 local function buildLeaderboard(hud)
     local frame = makeFrame(hud, "Leaderboard",
         UDim2.new(1, -216, 0, 12),
@@ -600,6 +628,7 @@ local function buildHUD()
     gui.IgnoreGuiInset = true 
 
     buildMoneyDisplay(gui)
+    buildOverdriveButton(gui)
     buildLeaderboard(gui)
     buildStatsPanel(gui)
     -- ShopPanel intentionally omitted:

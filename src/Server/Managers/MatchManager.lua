@@ -18,6 +18,7 @@ local MatchEvent            = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
 local EconomyService        = require(ServerScriptService.Server.Services.EconomyService)
 local MachineService        = require(ServerScriptService.Server.Services.MachineService)
 local MatchStatsService     = require(ServerScriptService.Server.Services.MatchStatsService)
+local OverdriveService      = require(ServerScriptService.Server.Services.OverdriveService)
 local PlotManager           = require(ServerScriptService.Server.Managers.PlotManager)
 local WinConditionManager   = require(ServerScriptService.Server.Managers.WinConditionManager)
 
@@ -171,6 +172,7 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
     MachineService.removePlayer(player)
     getKeyMachineService().removePlayer(player)
     StatueService.release(player)
+    OverdriveService.removePlayer(player)
     activePlayers[player.UserId] = nil
 end
 
@@ -248,6 +250,7 @@ local function startMatch(players : {Player})
     end
 
     PlotManager.initPlots(MatchConfig.PLOT_IDS)
+    OverdriveService.clearAll()   -- everyone starts at level 0
 
     -- statues are locked now so a mid-match swap only affects the next match
     StatueService.lockForMatch(players)
@@ -276,6 +279,9 @@ local function startMatch(players : {Player})
     transitionTo(GameState.PLAYING, players)
 
     MatchStatsService.begin(players)   -- every economy exists by now
+    for _, player in ipairs(players) do
+        OverdriveService.sendState(player)   -- level 0 and the first price (bots are skipped)
+    end
     EconomyService.startTick()
     PadService.startDecayTick()
     ResourceService.startSpawning()
