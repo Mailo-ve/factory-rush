@@ -20,6 +20,7 @@ local DailyRewardEvent  = ReplicatedStorage.Shared.RemoteEvents.DailyRewardEvent
 local PlayerDataService = require(ServerScriptService.Server.Services.PlayerDataService)
 local CurrencyService   = require(ServerScriptService.Server.Services.CurrencyService)
 local InventoryService  = require(ServerScriptService.Server.Services.InventoryService)
+local StatueService     = require(ServerScriptService.Server.Services.StatueService)
 
 local DailyRewardService = {}
 
@@ -100,8 +101,10 @@ function DailyRewardService.claim(player : Player) : (boolean, string?)
     -- 2. grant. Currency changes data without saving; grantItem saves the
     --    whole data table, so when an item is part of the reward that one
     --    save covers everything. Otherwise save once here.
+    -- the equipped statue can boost the Scrap part (not the item)
     local reward = DailyRewardConfig.REWARDS[getRewardIndex(streak)]
-    CurrencyService.add(player, DailyRewardConfig.CURRENCY_ID, reward.scrap)
+    local scrap  = math.floor(reward.scrap * StatueService.getEquippedMultiplier(player, "scrapDailyMultiplier"))
+    CurrencyService.add(player, DailyRewardConfig.CURRENCY_ID, scrap)
     if reward.item and ItemConfig[reward.item] then
         InventoryService.grantItem(player, reward.item, reward.itemAmount or 1)
     else
@@ -109,7 +112,8 @@ function DailyRewardService.claim(player : Player) : (boolean, string?)
     end
 
     local status = buildStatus(player, record)
-    status.action = "CLAIMED"
+    status.action       = "CLAIMED"
+    status.scrapGranted = scrap   -- may differ from the table when a statue boosts it
     DailyRewardEvent:FireClient(player, status)
     return true, nil
 end

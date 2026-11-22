@@ -15,5 +15,10 @@ return {
     ACCELERATOR_MULTIPLIER  = 2.0,      -- income multiplier after accelerator
     EVENT_INTERVAL = 180,  -- seconds between mid-match events, ~3 minutes
     EVENT_WARNING_DURATION = 5,  -- seconds between announcement and an event actually starting
+    -- Scrap (persistent soft currency) for humans who are still in the match
+    -- when it ends, bots-only matches included. Leaving early earns nothing.
+    -- A statue's scrapMatchMultiplier scales these.
+    SCRAP_FOR_FINISHING = 15,
+    SCRAP_FOR_WINNING   = 40,   -- given instead of the finishing amount
     PLOT_IDS = { "Plot1", "Plot2", "Plot3", "Plot4", "Plot5", "Plot6", "Plot7", "Plot8" },
 }

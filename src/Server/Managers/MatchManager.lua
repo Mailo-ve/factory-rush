@@ -11,6 +11,7 @@ local ReplicatedStorage     = game:GetService("ReplicatedStorage")
 local ServerScriptService   = game:GetService("ServerScriptService")
 
 local MatchConfig           = require(ReplicatedStorage.Shared.Config.MatchConfig)
+local DailyRewardConfig     = require(ReplicatedStorage.Shared.Config.DailyRewardConfig)  -- Scrap's id and name
 local GameState             = require(ReplicatedStorage.Shared.State.GameState)
 local MatchEvent            = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
 
@@ -77,6 +78,14 @@ local function getKeyMachineService()
     return require(ServerScriptService.Server.Services.KeyMachineService)
 end
 
+local function getCurrencyService()
+    return require(ServerScriptService.Server.Services.CurrencyService)
+end
+
+local function getNotificationService()
+    return require(ServerScriptService.Server.Services.NotificationService)
+end
+
 -- Returns a snapshot of activePlayers as an array
 -- Snapshot is important: we iterate this while modifying activePlayers,
 -- so we need a stable copy that won't change mid-loop
@@ -127,8 +136,10 @@ end
 
 -- Saves one player's data and removes them from all services
 -- isWinner: true increments their savedWins before saving
+-- finished: true when they were still in when the match ended (earns Scrap);
+--           false when they left mid-match
 -- Called both during endMatch and when a player leaves mid-match
-local function cleanupPlayer(player : Player, isWinner : boolean)
+local function cleanupPlayer(player : Player, isWinner : boolean, finished : boolean)
     local PlayerDataService = require(ServerScriptService.Server.Services.PlayerDataService)
     local data                  = PlayerDataService.get(player)
 
@@ -137,6 +148,15 @@ local function cleanupPlayer(player : Player, isWinner : boolean)
         if data.savedWins % 5 == 0 then
             getInventoryService().grantItem(player, "DisasterKey", 1)
         end
+    end
+
+    -- Scrap is added in memory here and persisted by the save below
+    if data and finished and ParticipantService.isHuman(player) then
+        local base   = isWinner and MatchConfig.SCRAP_FOR_WINNING or MatchConfig.SCRAP_FOR_FINISHING
+        local amount = math.floor(base * StatueService.getLockedMultiplier(player, "scrapMatchMultiplier"))
+        getCurrencyService().add(player, DailyRewardConfig.CURRENCY_ID, amount)
+        getNotificationService().notify(player, "+" .. amount .. " " .. DailyRewardConfig.CURRENCY_NAME
+            .. (isWinner and " for winning" or " for finishing the match"), "info", 5)
     end
 
     if data then
@@ -167,7 +187,7 @@ local function endMatch(winnerPlayer : Player?)
     PadService.stopDecayTick()
     WinConditionManager.stopChecking()
     ModifierManager.clearModifier()
-    StatueService.releaseAll()   -- bonuses off, pending reveals cancelled
+    StatueService.stopReveals()   -- no statue appears after the match is over
 
     if matchTimerThread and coroutine.running() ~= matchTimerThread then
         task.cancel(matchTimerThread)
@@ -189,8 +209,10 @@ local function endMatch(winnerPlayer : Player?)
 
     for _, player in ipairs(finishedPlayers) do
         local isWinner = winnerPlayer ~= nil and player.UserId == winnerPlayer.UserId
-        cleanupPlayer(player, isWinner)
+        cleanupPlayer(player, isWinner, true)
     end
+    -- after cleanup: the Scrap reward above reads each player's locked statue
+    StatueService.releaseAll()
 
     PlotManager.releaseAllPlots()
     PlotSetup.despawnAllPlots()
@@ -322,7 +344,7 @@ local function onPlayerRemoving(player : Player)
     if not activePlayers[player.UserId] then return end
 
     if currentState == GameState.PLAYING then
-        cleanupPlayer(player, false)
+        cleanupPlayer(player, false, false)
         PlotManager.releasePlot(player)
 
         -- end when no humans are left, or when only one participant is

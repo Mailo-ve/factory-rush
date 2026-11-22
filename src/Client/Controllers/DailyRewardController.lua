@@ -132,7 +132,7 @@ local function onServerMessage(payload)
         claimPending = false
         render(payload)
         local reward = DailyRewardConfig.REWARDS[payload.rewardIndex]
-        local text = "+" .. reward.scrap .. " " .. DailyRewardConfig.CURRENCY_NAME
+        local text = "+" .. (payload.scrapGranted or reward.scrap) .. " " .. DailyRewardConfig.CURRENCY_NAME
         if reward.item and ItemConfig[reward.item] then
             text = text .. "  +" .. (reward.itemAmount or 1) .. " " .. ItemConfig[reward.item].name
         end

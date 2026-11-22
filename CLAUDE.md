@@ -127,6 +127,8 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 1. Finish the lobby and open-city map.
 2. Bots so a lobby can always start a match (design agreed in conversation; see below).
 3. Daily rewards with a streak (done: Scrap currency + key on day 7), then XP/levels and win titles.
+   Statues (done: Scrap shop at the lobby kiosk, one per plot, small capped bonuses; see
+   `docs/STATUES_SPEC.md`). Matches pay Scrap too.
 4. Cosmetics (trails, machine skins, nameplates), then lobby vendors for them.
 5. Leaderboard boards wired to real data.
 6. Weekly rotating modifiers and seasonal events; game page icon, thumbnails and description.

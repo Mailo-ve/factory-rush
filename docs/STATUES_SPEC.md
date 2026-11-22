@@ -5,7 +5,7 @@ displayed on the player's plot (the existing statue spot), and it grants a small
 players a reason to come back daily, something to collect, and something to show off, without
 hurting match fairness.
 
-Status: approved; being built in phases (phase 1 done). Per CLAUDE.md, this adds a new system and a
+Status: phases 1-5 built (shop, bonuses, reveal, models, match Scrap). The lobby gallery is still to do. Per CLAUDE.md, this adds a new system and a
 saved-data field, so propose the plan and wait for a yes before phase 1.
 
 ## Decisions and reasons

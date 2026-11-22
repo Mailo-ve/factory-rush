@@ -2,7 +2,8 @@
 -- Owns: statue ownership and the equipped statue (saved data), and every
 --       rule about buying and equipping them
 -- Exposes: getDef, getOwned, getEquipped, sendState, buy, equip,
---          lockForMatch, startReveals, getMultiplier, release, releaseAll, init
+--          lockForMatch, startReveals, stopReveals, getMultiplier,
+--          getLockedMultiplier, getEquippedMultiplier, release, releaseAll, init
 -- Saved data it uses: data.statues = { owned = {[id]: true}, equipped = id | false }
 -- Does not: validate client payload shapes (StatueEventHandler does), or
 --           build UI
@@ -140,14 +141,14 @@ function StatueService.lockForMatch(participants)
     end
 end
 
--- Product of every matching effect on the participant's active statue,
--- clamped to the effect type's cap. 1 when there is nothing to apply.
-function StatueService.getMultiplier(participant, effectType : string, machineType : string?) : number
-    local record = participant and locked[participant.UserId]
-    if not (record and record.active) then return 1 end
+-- Product of every matching effect on one statue, clamped to the effect
+-- type's cap. 1 when there is nothing to apply.
+local function computeMultiplier(statueId, effectType : string, machineType : string?) : number
+    local def = statueId and defsById[statueId]
+    if not def then return 1 end
 
     local value = 1
-    for _, effect in ipairs(defsById[record.statueId].effects) do
+    for _, effect in ipairs(def.effects) do
         if effect.type == effectType and (effect.machineType == nil or effect.machineType == machineType) then
             value *= effect.value
         end
@@ -155,6 +156,26 @@ function StatueService.getMultiplier(participant, effectType : string, machineTy
 
     local cap = StatueConfig.EFFECT_CAPS[effectType] or 0
     return math.clamp(value, 1 - cap, 1 + cap)
+end
+
+-- In-match bonuses: only from the statue locked for this match, and only
+-- once it has been revealed
+function StatueService.getMultiplier(participant, effectType : string, machineType : string?) : number
+    local record = participant and locked[participant.UserId]
+    if not (record and record.active) then return 1 end
+    return computeMultiplier(record.statueId, effectType, machineType)
+end
+
+-- End-of-match rewards: the statue locked at match start counts even if
+-- the match ended before the reveal, so a quick match is not penalized
+function StatueService.getLockedMultiplier(participant, effectType : string) : number
+    local record = participant and locked[participant.UserId]
+    return computeMultiplier(record and record.statueId, effectType)
+end
+
+-- Lobby rewards (like the daily claim): whatever is equipped right now
+function StatueService.getEquippedMultiplier(player : Player, effectType : string) : number
+    return computeMultiplier(StatueService.getEquipped(player), effectType)
 end
 
 local function revealOne(record, plotModel : Model)
