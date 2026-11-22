@@ -20,5 +20,8 @@ return {
     -- A statue's scrapMatchMultiplier scales these.
     SCRAP_FOR_FINISHING = 15,
     SCRAP_FOR_WINNING   = 40,   -- given instead of the finishing amount
+    -- Pacing summary printed to the Output at match end (Studio only)
+    LOG_MATCH_STATS       = true,
+    STATS_SAMPLE_INTERVAL = 60,   -- seconds between money/income readings
     PLOT_IDS = { "Plot1", "Plot2", "Plot3", "Plot4", "Plot5", "Plot6", "Plot7", "Plot8" },
 }

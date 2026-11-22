@@ -25,6 +25,9 @@ end
 local function getModifierManager()
     return require(ServerScriptService.Server.Managers.ModifierManager)
 end
+local function getMatchStatsService()
+    return require(ServerScriptService.Server.Services.MatchStatsService)
+end
 local function getStatueService()
     return require(ServerScriptService.Server.Services.StatueService)
 end
@@ -161,6 +164,7 @@ function MachineService.purchaseMachine(
     end
 
     EconomyService.deductMoney(player, cost)
+    getMatchStatsService().recordPurchase(player, "machine", cost)
     machine:addCopy()
 
     getPadService().occupyPad(player, padId, machineType)
@@ -228,6 +232,7 @@ function MachineService.purchaseUpgrade(
     end
 
     EconomyService.deductMoney(player, cost)
+    getMatchStatsService().recordPurchase(player, "upgrade", cost)
     PadService.setPadUpgraded(player, padId)
     getMachineSpawnService().updateUpgraded(player, padId, machineType, branch)
     MachineService.recalculateIncome(player)

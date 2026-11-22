@@ -1,7 +1,7 @@
          -- MatchManager.lua
 -- Owns: GameState machine and full match lifecycle
 -- Exposes: init
--- Coordinates: EconomyService, MachineService, DataService,
+-- Coordinates: EconomyService, MachineService, PlayerDataService,
 --              PlotManager, WinConditionManager
 -- Does not: calculate money, handle machine purchases,
 --           update UI directly, persist data itself
@@ -17,7 +17,7 @@ local MatchEvent            = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
 
 local EconomyService        = require(ServerScriptService.Server.Services.EconomyService)
 local MachineService        = require(ServerScriptService.Server.Services.MachineService)
-local DataService           = require(ServerScriptService.Server.Services.DataService)
+local MatchStatsService     = require(ServerScriptService.Server.Services.MatchStatsService)
 local PlotManager           = require(ServerScriptService.Server.Managers.PlotManager)
 local WinConditionManager   = require(ServerScriptService.Server.Managers.WinConditionManager)
 
@@ -143,6 +143,8 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
     local PlayerDataService = require(ServerScriptService.Server.Services.PlayerDataService)
     local data                  = PlayerDataService.get(player)
 
+    MatchStatsService.removeParticipant(player)   -- no-op once the match summary printed
+
     if data and isWinner then
         data.savedWins = (data.savedWins or 0) + 1
         if data.savedWins % 5 == 0 then
@@ -204,6 +206,7 @@ local function endMatch(winnerPlayer : Player?)
         })
     end
     table.sort(standings, function(a, b) return a.money > b.money end)
+    MatchStatsService.finish(winnerPlayer)   -- reads money, so before cleanup
 
     transitionTo(GameState.ENDING, finishedPlayers, { standings = standings })
 
@@ -272,6 +275,7 @@ local function startMatch(players : {Player})
 
     transitionTo(GameState.PLAYING, players)
 
+    MatchStatsService.begin(players)   -- every economy exists by now
     EconomyService.startTick()
     PadService.startDecayTick()
     ResourceService.startSpawning()

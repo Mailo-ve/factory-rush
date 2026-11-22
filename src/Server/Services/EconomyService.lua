@@ -139,6 +139,13 @@ function EconomyService.getMoney(player : Player) : number
     return data.money
 end
 
+-- Returns the player's current income per tick (set by MachineService)
+function EconomyService.getIncome(player : Player) : number
+    local data = playerEconomy[player.UserId]
+    assert(data, "EconomyService.getIncome: player not initialized: " .. player.DisplayName)
+    return data.currentIncome
+end
+
 -- Adds a non-negative amount to the player's money balance
 -- Fires MONEY_UPDATED to client
 function EconomyService.addMoney(player : Player, amount : number)
