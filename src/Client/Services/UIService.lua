@@ -143,6 +143,18 @@ local function startCountdownDisplay()
     end)
 end
 
+-- Relabels the queue gate's prompt for this player only. A property set
+-- on the client does not replicate, so everyone sees their own label;
+-- pressing it still goes to the server, which decides join or leave.
+local function setQueuePromptLabel(queued : boolean)
+    local lobby  = workspace:FindFirstChild("Lobby")
+    local area   = lobby and lobby:FindFirstChild("QueueArea")
+    local prompt = area and area:FindFirstChildWhichIsA("ProximityPrompt")
+    if prompt then
+        prompt.ActionText = queued and "Leave Queue" or "Join Queue"
+    end
+end
+
 -- Called when server fires MatchEvent(STATE_CHANGED)
 -- Shows the correct full-screen panel for the new state
 local function onStateChanged(payload)
@@ -163,6 +175,7 @@ local function onStateChanged(payload)
         startCountdownDisplay() 
     elseif newState == GameState.PLAYING then
         if ui.hudScreen then ui.hudScreen.Enabled = true end
+        setQueuePromptLabel(false)   -- the match start took us out of the queue
     elseif newState == GameState.ENDING then
         if ui.winScreen then ui.winScreen.Enabled = true end
         if ui.standingsRows and payload.standings then
@@ -209,6 +222,7 @@ local function onQueueStatus(payload)
 
     if payload.action == "QUEUE_JOINED" then
         if ui.waitingScreen then ui.waitingScreen.Enabled = true end
+        setQueuePromptLabel(true)
 
     elseif payload.action == "QUEUE_UPDATE" then
         if ui.waitingScreen then ui.waitingScreen.Enabled = true end
@@ -219,6 +233,7 @@ local function onQueueStatus(payload)
 
     elseif payload.action == "QUEUE_LEFT" then
         if ui.waitingScreen then ui.waitingScreen.Enabled = false end
+        setQueuePromptLabel(false)
     end
 end
 
