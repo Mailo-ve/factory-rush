@@ -5,7 +5,9 @@
 -- Different event types overlap freely. Re-triggering an event that is
 -- already active EXTENDS it by its duration instead of starting a second
 -- copy (two Blackouts would corrupt the lighting restore).
--- Each handler has: start(instance, event)  — return false to abort
+-- Each handler has: announce(event)         — optional, runs at the warning
+--                                             (lets bots react when players do)
+--                   start(instance, event)  — return false to abort
 --                   tick(instance)           — optional, runs every TICK_INTERVAL
 --                   stop(instance, forced)   — optional; forced = match ended
 -- Events with duration 0 are instantaneous: start runs and nothing is tracked.
@@ -75,21 +77,49 @@ local function getMatchPlayers() : {Player}
     return result
 end
 
--- True if the player is standing directly on the Platform part
+-- True if this body is standing directly on the Platform part
 -- specifically — pads and machines don't count, by design
-local function isPlayerOnPlatform(player : Player) : boolean
-    local character = player.Character
-    if not character then return false end
-
-    local rootPart = character:FindFirstChild("HumanoidRootPart")
-    if not rootPart then return false end
-
+local function isOnPlatform(rootPart : BasePart) : boolean
     local params = RaycastParams.new()
     params.FilterType                = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = { character }
+    params.FilterDescendantsInstances = { rootPart.Parent }   -- the whole character
 
     local result = workspace:Raycast(rootPart.Position, Vector3.new(0, -10, 0), params)
     return result ~= nil and result.Instance.Name == "Platform"
+end
+
+-- Everyone a hazard event can catch: players and bot bodies alike, each
+-- with its own way to die and how long it takes to come back
+local function getHazardTargets() : {any}
+    local targets   = {}
+    local PlotSetup = getPlotSetup()
+
+    for _, player in ipairs(getMatchPlayers()) do
+        local character = player.Character
+        local rootPart  = character and character:FindFirstChild("HumanoidRootPart")
+        if rootPart then
+            table.insert(targets, {
+                userId      = player.UserId,
+                rootPart    = rootPart,
+                respawnTime = Players.RespawnTime,
+                kill        = function() PlotSetup.killAndRespawnAtPlot(player) end,
+            })
+        end
+    end
+
+    for _, bot in ipairs(getBotManager().getBots()) do
+        local rootPart = BotAvatarService.getRootPart(bot)
+        if rootPart then
+            table.insert(targets, {
+                userId      = bot.UserId,
+                rootPart    = rootPart,
+                respawnTime = BotConfig.RESPAWN_DELAY,
+                kill        = function() BotAvatarService.kill(bot) end,
+            })
+        end
+    end
+
+    return targets
 end
 
 -- ─────────────────────────────────────────
@@ -203,28 +233,33 @@ EVENT_HANDLERS.Blackout = {
 -- Touching Platform kills instantly. Respawning puts you back on the
 -- platform, so a killed player gets a short grace period afterwards
 -- (respawn time + event.respawnGrace) to reach a pad or machine.
+-- Bots count too; they start looking for cover at the announcement.
 EVENT_HANDLERS.FloorIsLava = {
+    announce = function()
+        getBotManager().beginFloorIsLava()
+    end,
+
     start = function(instance)
         instance.data.immuneUntil = {}
         MatchEvent:FireAllClients({ action = "FLOOR_IS_LAVA_START" })
     end,
 
     tick = function(instance)
-        local PlotSetup   = getPlotSetup()
-        local immuneUntil  = instance.data.immuneUntil
-        local now            = os.clock()
+        local immuneUntil = instance.data.immuneUntil
+        local now         = os.clock()
 
-        for _, player in ipairs(getMatchPlayers()) do
-            local protectedUntil = immuneUntil[player.UserId]
-            if (not protectedUntil or now >= protectedUntil) and isPlayerOnPlatform(player) then
-                immuneUntil[player.UserId] = now + Players.RespawnTime + instance.event.respawnGrace
-                PlotSetup.killAndRespawnAtPlot(player)
+        for _, target in ipairs(getHazardTargets()) do
+            local protectedUntil = immuneUntil[target.userId]
+            if (not protectedUntil or now >= protectedUntil) and isOnPlatform(target.rootPart) then
+                immuneUntil[target.userId] = now + target.respawnTime + instance.event.respawnGrace
+                target.kill()
             end
         end
     end,
 
     stop = function()
         MatchEvent:FireAllClients({ action = "FLOOR_IS_LAVA_END" })
+        getBotManager().endFloorIsLava()
     end,
 }
 
@@ -237,45 +272,19 @@ local function isInSafeZone(safeZone : BasePart, height : number, position : Vec
         and math.abs(rel.Y) <= height
 end
 
--- Everyone who can be caught outside: players and bot bodies alike, each
--- with its own way to die and how long it takes to come back
-local function getEvacuationTargets() : {any}
-    local targets   = {}
-    local PlotSetup = getPlotSetup()
-
-    for _, player in ipairs(getMatchPlayers()) do
-        local character = player.Character
-        local rootPart  = character and character:FindFirstChild("HumanoidRootPart")
-        if rootPart then
-            table.insert(targets, {
-                userId      = player.UserId,
-                rootPart    = rootPart,
-                respawnTime = Players.RespawnTime,
-                kill        = function() PlotSetup.killAndRespawnAtPlot(player) end,
-            })
-        end
-    end
-
-    for _, bot in ipairs(getBotManager().getBots()) do
-        local rootPart = BotAvatarService.getRootPart(bot)
-        if rootPart then
-            table.insert(targets, {
-                userId      = bot.UserId,
-                rootPart    = rootPart,
-                respawnTime = BotConfig.RESPAWN_DELAY,
-                kill        = function() BotAvatarService.kill(bot) end,
-            })
-        end
-    end
-
-    return targets
-end
-
 -- Two phases. Evacuate: evacuateTime seconds to reach the zone, nothing
 -- happens yet. Lockdown: until the event ends, anyone outside the zone
 -- is killed on every tick. Respawning puts you back on your plot, so a
 -- killed participant gets a grace period like Floor Is Lava.
 EVENT_HANDLERS.FactoryEvacuation = {
+    -- bots start running when players see the warning, not 5s later
+    announce = function(event)
+        local safeZone = workspace:FindFirstChild("SafeZone")
+        if safeZone then
+            getBotManager().beginEvacuation(safeZone, MatchConfig.EVENT_WARNING_DURATION + event.duration)
+        end
+    end,
+
     start = function(instance, event)
         local safeZone = workspace:FindFirstChild("SafeZone")
         if not safeZone then
@@ -293,7 +302,6 @@ EVENT_HANDLERS.FactoryEvacuation = {
             evacuateTime  = event.evacuateTime,
             blinkInterval = event.blinkInterval,
         })
-        getBotManager().beginEvacuation(safeZone, event.duration)
     end,
 
     tick = function(instance)
@@ -310,7 +318,7 @@ EVENT_HANDLERS.FactoryEvacuation = {
         end
 
         local event = instance.event
-        for _, target in ipairs(getEvacuationTargets()) do
+        for _, target in ipairs(getHazardTargets()) do
             local protectedUntil = data.immuneUntil[target.userId]
             if (not protectedUntil or now >= protectedUntil)
                 and not isInSafeZone(data.safeZone, event.safeZoneHeight, target.rootPart.Position) then
@@ -400,6 +408,11 @@ local function announceAndActivate(event)
         description = event.description,
         countdown   = MatchConfig.EVENT_WARNING_DURATION,
     })
+
+    local handler = EVENT_HANDLERS[event.id]
+    if handler and handler.announce then
+        handler.announce(event)
+    end
 
     local thread
     thread = task.spawn(function()

@@ -165,7 +165,9 @@ end
 -- on timeout, when a newer walk replaces this one, or (after a short delay)
 -- when there is no body. Humanoid:MoveTo gives up by itself after about
 -- 8 seconds, so an unfinished walk is re-issued until the timeout.
-local function walkToPoint(bot, target : Vector3, timeout : number, onArrive : () -> ())
+-- jump = true makes the bot hop when it gets close, to climb onto a
+-- machine. It uses the normal Humanoid jump, the same one players have.
+local function walkToPoint(bot, target : Vector3, timeout : number, onArrive : () -> (), jump : boolean?)
     local entry = avatars[bot.UserId]
     if not getLiveRoot(entry) then
         task.delay(BotConfig.NO_AVATAR_ACTION_DELAY, onArrive)
@@ -199,6 +201,20 @@ local function walkToPoint(bot, target : Vector3, timeout : number, onArrive : (
     end)
     humanoid:MoveTo(target)
     task.delay(timeout, finish)
+
+    if jump then
+        task.spawn(function()
+            while not finished do
+                local root = getLiveRoot(entry)
+                if not root then break end
+                local flat = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
+                if flat.Magnitude <= BotConfig.COVER_JUMP_RANGE and root.Position.Y < target.Y + 3 then
+                    humanoid.Jump = true
+                end
+                task.wait(BotConfig.COVER_JUMP_INTERVAL)
+            end
+        end)
+    end
 end
 
 -- Walks the bot to stand next to a pad, then calls onArrive exactly once,
@@ -220,9 +236,10 @@ function BotAvatarService.walkTo(bot, pad : BasePart, onArrive : () -> ())
     walkToPoint(bot, target, BotConfig.WALK_TIMEOUT, onArrive)
 end
 
--- Walks to any point in the world (used to evacuate to the safe zone)
-function BotAvatarService.walkToPosition(bot, target : Vector3, timeout : number, onArrive : () -> ())
-    walkToPoint(bot, target, timeout, onArrive)
+-- Walks to any point in the world (safe zone, Floor Is Lava cover).
+-- jump: hop when close, to get on top of a machine.
+function BotAvatarService.walkToPosition(bot, target : Vector3, timeout : number, onArrive : () -> (), jump : boolean?)
+    walkToPoint(bot, target, timeout, onArrive, jump)
 end
 
 -- The body's HumanoidRootPart while it is alive, or nil
