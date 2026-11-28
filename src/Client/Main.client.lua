@@ -25,6 +25,8 @@ local OverdriveController = require(Players.LocalPlayer
 
 local ProgressionController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.ProgressionController)
+local SafeZoneController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.SafeZoneController)
 local NameplateController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.NameplateController)
 
@@ -48,3 +50,5 @@ OverdriveController.init()
 ProgressionController.init()
 
 NameplateController.init()
+
+SafeZoneController.init()

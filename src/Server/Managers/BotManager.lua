@@ -1,6 +1,7 @@
 -- BotManager.lua
 -- Owns: the bot roster for the current match and every decision bots make
--- Exposes: getFillCount, createBots, startBots, stopBots, clearBots
+-- Exposes: getFillCount, createBots, startBots, stopBots, clearBots, getBots,
+--          beginEvacuation, endEvacuation
 -- Coordinates: MachineService (the same build/upgrade/service calls a
 --              player's RemoteEvent ends up in), BotAvatarService (bodies),
 --              ParticipantService (so other services can look bots up)
@@ -93,6 +94,7 @@ local function newBot(index : number)
         stepIndex    = 1,
         active       = false,
         busy         = false,   -- true while walking to / acting on a pad
+        evacuating   = false,   -- true during Factory Evacuation; no building meanwhile
         nextThinkAt  = 0,
     }
 end
@@ -288,8 +290,8 @@ local function think(bot)
     -- Overdrive has no pad, so the bot just pauses briefly and buys
     local pad = act.padId and getPadPart(bot, act.padId)
     local function onArrive()
-        -- the match may have ended while the bot was walking
-        if bot.active then
+        -- the match may have ended, or an evacuation started, while walking
+        if bot.active and not bot.evacuating then
             perform(bot, act)
         end
         bot.busy = false
@@ -348,7 +350,7 @@ function BotManager.startBots()
             task.wait(BotConfig.LOOP_INTERVAL)
             local now = os.clock()
             for _, bot in ipairs(bots) do
-                if bot.active and not bot.busy and now >= bot.nextThinkAt then
+                if bot.active and not bot.busy and not bot.evacuating and now >= bot.nextThinkAt then
                     -- pcall so one bot hitting an error never stops the others
                     local ok, err = pcall(think, bot)
                     if not ok then
@@ -362,11 +364,57 @@ function BotManager.startBots()
     end)
 end
 
+-- The bots in the current match (a copy, so callers cannot change the roster)
+function BotManager.getBots() : {any}
+    return table.clone(bots)
+end
+
+-- Random standing spot inside the safe zone, on its top surface, kept
+-- SAFE_ZONE_MARGIN away from the edges so bots do not stop on the line
+local function pickSafeZonePoint(safeZone : BasePart) : Vector3
+    local margin = BotConfig.SAFE_ZONE_MARGIN
+    local halfX  = math.max(0, safeZone.Size.X / 2 - margin)
+    local halfZ  = math.max(0, safeZone.Size.Z / 2 - margin)
+    local localPoint = Vector3.new(
+        rng:NextNumber(-halfX, halfX),
+        safeZone.Size.Y / 2,
+        rng:NextNumber(-halfZ, halfZ)
+    )
+    return safeZone.CFrame:PointToWorldSpace(localPoint)
+end
+
+-- Called by EventManager when Factory Evacuation starts: the bot version
+-- of a player reading the EVACUATE banner. Each bot drops what it is
+-- doing and, after a short human-like reaction time, runs for the zone.
+function BotManager.beginEvacuation(safeZone : BasePart, timeout : number)
+    for _, bot in ipairs(bots) do
+        if bot.active then
+            bot.evacuating = true
+            local reaction = BotConfig.EVACUATION_REACTION
+            task.delay(rng:NextNumber(reaction[1], reaction[2]), function()
+                if not bot.evacuating then return end
+                BotAvatarService.walkToPosition(bot, pickSafeZonePoint(safeZone), timeout, function() end)
+            end)
+        end
+    end
+end
+
+-- Called by EventManager when the evacuation ends: back to work
+function BotManager.endEvacuation()
+    for _, bot in ipairs(bots) do
+        if bot.evacuating then
+            bot.evacuating = false
+            scheduleNextThink(bot)
+        end
+    end
+end
+
 -- Stops all decisions. Called at match end BEFORE the services drop the
 -- bots' data, so no bot acts on a player record that no longer exists.
 function BotManager.stopBots()
     for _, bot in ipairs(bots) do
-        bot.active = false
+        bot.active     = false
+        bot.evacuating = false
     end
     if loopThread and coroutine.running() ~= loopThread then
         task.cancel(loopThread)
