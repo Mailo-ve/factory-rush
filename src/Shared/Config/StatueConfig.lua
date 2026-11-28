@@ -50,6 +50,11 @@ return {
     REVEAL_STAGGER = 1.2,    -- seconds between plots, so reveals do not overlap
     RISE_DURATION  = 2.5,    -- seconds the statue takes to rise out of the pedestal
 
+    -- Name tag above each statue, sized in studs so it shrinks with distance
+    -- instead of covering the statue when seen from far away
+    LABEL_SIZE_STUDS = Vector2.new(7, 1.4),  -- width, height
+    LABEL_GAP        = 2.5,                  -- studs between the statue's top and the tag
+
     -- Per-rarity look of the reveal. Used for the placeholder too.
     --   sparks: spark burst   lightning: bolts from the sky
     --   announce: tell everyone in the match, not just the owner

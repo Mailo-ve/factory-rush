@@ -33,10 +33,16 @@ local BOLT_SEGMENTS    = 7
 
 -- Name tag that reads from a distance, so spectators can tell statues apart
 local function addLabel(model : Model, def, style)
+    -- The offset is measured from the PrimaryPart, which may sit at the
+    -- statue's base, so work out where the model's top actually is
+    local boxCFrame, boxSize = model:GetBoundingBox()
+    local topAbovePrimary = (boxCFrame.Position.Y + boxSize.Y / 2) - model.PrimaryPart.Position.Y
+
     local gui           = Instance.new("BillboardGui")
     gui.Name            = "StatueLabel"
-    gui.Size            = UDim2.fromOffset(200, 40)
-    gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 2, 0)
+    -- BillboardGui scale units are studs: a world-sized tag, not screen pixels
+    gui.Size            = UDim2.fromScale(StatueConfig.LABEL_SIZE_STUDS.X, StatueConfig.LABEL_SIZE_STUDS.Y)
+    gui.StudsOffsetWorldSpace = Vector3.new(0, topAbovePrimary + StatueConfig.LABEL_GAP, 0)
     gui.AlwaysOnTop     = false
     gui.MaxDistance     = 250
     gui.Adornee         = model.PrimaryPart
