@@ -6,6 +6,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+local DailyRewardConfig = require(ReplicatedStorage.Shared.Config.DailyRewardConfig)  -- Scrap's display name
+local ItemConfig        = require(ReplicatedStorage.Shared.Config.ItemConfig)
 
 local Progression = {}
 
@@ -31,6 +33,37 @@ end
 
 function Progression.levelFromXp(totalXp : number) : number
     return (Progression.fromTotalXp(totalXp))
+end
+
+-- Everything reaching this level gives, as a list of
+-- { kind = "scrap", amount } or { kind = "item", item, amount }.
+-- The single definition of level rewards: ProgressionService grants
+-- exactly this list and the level road displays it.
+function Progression.rewardsForLevel(level : number)
+    local rewards = { { kind = "scrap", amount = ProgressionConfig.SCRAP_PER_LEVEL } }
+    if level % ProgressionConfig.KEY_EVERY_LEVELS == 0 then
+        table.insert(rewards, { kind = "item", item = ProgressionConfig.KEY_ITEM, amount = 1 })
+    end
+    for _, extra in ipairs(ProgressionConfig.MILESTONES[level] or {}) do
+        table.insert(rewards, extra)
+    end
+    return rewards
+end
+
+-- A level is a milestone when it gives more than the plain Scrap
+function Progression.isMilestone(level : number) : boolean
+    return #Progression.rewardsForLevel(level) > 1
+end
+
+-- Short text for one reward, like "25 Scrap" or "1 Disaster Key"
+function Progression.describeReward(reward) : string
+    if reward.kind == "scrap" then
+        return reward.amount .. " " .. DailyRewardConfig.CURRENCY_NAME
+    elseif reward.kind == "item" then
+        local def = ItemConfig[reward.item]
+        return reward.amount .. " " .. (def and def.name or reward.item)
+    end
+    return reward.name or reward.kind
 end
 
 -- Highest title whose win requirement is met

@@ -32,6 +32,15 @@ return {
     KEY_EVERY_LEVELS     = 10,          -- a Disaster Key at level 10, 20, 30...
     KEY_ITEM             = "DisasterKey",
 
+    -- Extra rewards on top of the above for specific levels, shown on the
+    -- level road. [level] = { reward, ... }. Supported kinds today:
+    --   { kind = "scrap", amount = 100 }
+    --   { kind = "item", item = "DisasterKey", amount = 1 }
+    -- Cosmetic kinds (decor, victory effect, title) get added here once
+    -- those systems exist; ProgressionService must learn to grant a kind
+    -- before any level uses it.
+    MILESTONES = {},
+
     -- ── Win titles ──────────────────────────────
     -- Shown on the nameplate. Based on lifetime wins (savedWins), so they
     -- need no saved field of their own. Must be sorted by wins, ascending.

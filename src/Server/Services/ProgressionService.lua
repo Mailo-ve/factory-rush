@@ -60,16 +60,29 @@ local function ensureStat(player : Player, name : string) : IntValue
     return stat
 end
 
--- Grants the rewards for reaching one new level. Returns what was given,
--- so the client can list it on the level-up popup.
+-- One granter per reward kind (see Progression.rewardsForLevel)
+local REWARD_GRANTERS = {
+    scrap = function(player, reward)
+        CurrencyService.add(player, DailyRewardConfig.CURRENCY_ID, reward.amount)
+    end,
+    item = function(player, reward)
+        InventoryService.grantItem(player, reward.item, reward.amount)
+    end,
+}
+
+-- Grants the rewards for reaching one new level. Returns { level, rewards }
+-- so the client can list them on the level-up popup.
 local function grantLevelReward(player : Player, level : number)
-    local reward = { level = level, scrap = ProgressionConfig.SCRAP_PER_LEVEL, keys = 0 }
-    CurrencyService.add(player, DailyRewardConfig.CURRENCY_ID, reward.scrap)
-    if level % ProgressionConfig.KEY_EVERY_LEVELS == 0 then
-        reward.keys = 1
-        InventoryService.grantItem(player, ProgressionConfig.KEY_ITEM, 1)
+    local rewards = Progression.rewardsForLevel(level)
+    for _, reward in ipairs(rewards) do
+        local grant = REWARD_GRANTERS[reward.kind]
+        if grant then
+            grant(player, reward)
+        else
+            warn("ProgressionService: no granter for reward kind " .. tostring(reward.kind))
+        end
     end
-    return reward
+    return { level = level, rewards = rewards }
 end
 
 -- ─────────────────────────────────────────
@@ -93,7 +106,7 @@ function ProgressionService.refresh(player : Player)
 end
 
 -- Adds XP and grants a reward for every level crossed. Does not save.
--- Returns { xpBefore, xpAfter, levelUps = { {level, scrap, keys} } },
+-- Returns { xpBefore, xpAfter, levelUps = { {level, rewards} } },
 -- or nil if the player's data is not loaded.
 function ProgressionService.addXp(player : Player, amount : number)
     assert(type(amount) == "number" and amount >= 0, "ProgressionService.addXp: amount must be a non-negative number")
