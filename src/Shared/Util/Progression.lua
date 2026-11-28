@@ -44,6 +44,12 @@ function Progression.rewardsForLevel(level : number)
     if level % ProgressionConfig.KEY_EVERY_LEVELS == 0 then
         table.insert(rewards, { kind = "item", item = ProgressionConfig.KEY_ITEM, amount = 1 })
     end
+    local sinceFirst = level - ProgressionConfig.BUNDLE_FIRST_LEVEL
+    if sinceFirst >= 0 and sinceFirst % ProgressionConfig.BUNDLE_EVERY_LEVELS == 0 then
+        local bundleNumber = sinceFirst // ProgressionConfig.BUNDLE_EVERY_LEVELS   -- 0 for the first
+        -- added to the plain Scrap (rewards[1]) so the card reads "+125 Scrap"
+        rewards[1].amount += ProgressionConfig.BUNDLE_BASE + ProgressionConfig.BUNDLE_GROWTH * bundleNumber
+    end
     for _, extra in ipairs(ProgressionConfig.MILESTONES[level] or {}) do
         table.insert(rewards, extra)
     end
@@ -52,7 +58,8 @@ end
 
 -- A level is a milestone when it gives more than the plain Scrap
 function Progression.isMilestone(level : number) : boolean
-    return #Progression.rewardsForLevel(level) > 1
+    local rewards = Progression.rewardsForLevel(level)
+    return #rewards > 1 or rewards[1].amount > ProgressionConfig.SCRAP_PER_LEVEL
 end
 
 -- Short text for one reward, like "25 Scrap" or "1 Disaster Key"

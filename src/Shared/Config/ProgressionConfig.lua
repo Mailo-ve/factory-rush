@@ -32,6 +32,14 @@ return {
     KEY_EVERY_LEVELS     = 10,          -- a Disaster Key at level 10, 20, 30...
     KEY_ITEM             = "DisasterKey",
 
+    -- Scrap bundle on levels 5, 15, 25... (between the key levels), so
+    -- something bigger is always at most 5 levels away. Grows each time:
+    -- 100 at 5, 150 at 15, 200 at 25, ...
+    BUNDLE_EVERY_LEVELS = 10,
+    BUNDLE_FIRST_LEVEL  = 5,
+    BUNDLE_BASE         = 100,
+    BUNDLE_GROWTH       = 50,
+
     -- Extra rewards on top of the above for specific levels, shown on the
     -- level road. [level] = { reward, ... }. Supported kinds today:
     --   { kind = "scrap", amount = 100 }
