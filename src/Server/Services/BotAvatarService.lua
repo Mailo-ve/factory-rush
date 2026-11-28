@@ -1,6 +1,7 @@
 -- BotAvatarService.lua
--- Owns: the visible NPC body of each bot (spawning, walking, respawning)
--- Exposes: spawnAvatar, walkTo, removeAvatar, removeAll
+-- Owns: the visible NPC body of each bot (spawning, walking, animation, respawning)
+-- Exposes: spawnAvatar, walkTo, walkToPosition, getRootPart, kill,
+--          removeAvatar, removeAll
 -- Does not: decide what a bot does, touch money, machines or pads
 -- A bot works without a body; if the rig fails to load, actions still
 -- happen after a short delay. The body is purely so the field looks alive.
@@ -31,6 +32,63 @@ local function getSpawnCFrame(plotModel : Model) : CFrame
         return spawnPart.CFrame + Vector3.new(0, 3, 0)
     end
     return plotModel:GetPivot() + Vector3.new(0, 5, 0)
+end
+
+-- Plays idle / walk / jump / fall on the rig. Animations played on the
+-- server through the Humanoid's Animator replicate to every client, so
+-- everyone sees the bot walk. Connections die with the model.
+local function setupAnimations(humanoid : Humanoid)
+    local animator = humanoid:FindFirstChildOfClass("Animator")
+    if not animator then
+        animator = Instance.new("Animator")
+        animator.Parent = humanoid
+    end
+
+    local config = BotConfig.ANIMATIONS
+    local tracks = {}
+    for _, name in ipairs({ "idle", "walk", "jump", "fall" }) do
+        local animation = Instance.new("Animation")
+        animation.AnimationId = config[name]
+        -- LoadAnimation can fail if the asset does not load; the bot then
+        -- just slides for that one animation instead of erroring
+        local ok, track = pcall(function()
+            return animator:LoadAnimation(animation)
+        end)
+        if ok and track then
+            track.Looped = (name == "idle" or name == "walk")
+            tracks[name] = track
+        end
+    end
+
+    local current = nil
+    local function play(name : string, speed : number?)
+        local track = tracks[name]
+        if not track then return end
+        if current ~= track then
+            if current then current:Stop(0.2) end
+            track:Play(0.2)
+            current = track
+        end
+        if speed then track:AdjustSpeed(speed) end
+    end
+
+    -- Running fires with the current ground speed whenever it changes
+    humanoid.Running:Connect(function(speed : number)
+        if speed > 0.5 then
+            play("walk", speed / config.walkSpeed)
+        else
+            play("idle")
+        end
+    end)
+    humanoid.StateChanged:Connect(function(_, newState)
+        if newState == Enum.HumanoidStateType.Jumping then
+            play("jump")
+        elseif newState == Enum.HumanoidStateType.Freefall then
+            play("fall")
+        end
+    end)
+
+    play("idle")
 end
 
 -- Builds the rig and places it on the bot's plot. Yields while Roblox loads
@@ -76,6 +134,7 @@ local function buildRig(bot, entry)
 
     entry.model    = model
     entry.humanoid = humanoid
+    setupAnimations(humanoid)
 
     humanoid.Died:Connect(function()
         task.delay(BotConfig.RESPAWN_DELAY, function()
@@ -93,14 +152,60 @@ function BotAvatarService.spawnAvatar(bot, plotModel : Model, color : Color3)
     task.spawn(buildRig, bot, entry)
 end
 
+local function getLiveRoot(entry) : BasePart?
+    local humanoid = entry and entry.humanoid
+    local root     = entry and entry.model and entry.model:FindFirstChild("HumanoidRootPart")
+    if humanoid and root and humanoid.Health > 0 then
+        return root
+    end
+    return nil
+end
+
+-- Walks the body to a point and calls onArrive exactly once: on arrival,
+-- on timeout, when a newer walk replaces this one, or (after a short delay)
+-- when there is no body. Humanoid:MoveTo gives up by itself after about
+-- 8 seconds, so an unfinished walk is re-issued until the timeout.
+local function walkToPoint(bot, target : Vector3, timeout : number, onArrive : () -> ())
+    local entry = avatars[bot.UserId]
+    if not getLiveRoot(entry) then
+        task.delay(BotConfig.NO_AVATAR_ACTION_DELAY, onArrive)
+        return
+    end
+
+    -- a new walk always wins; the old one still reports back so the
+    -- caller that started it is never left waiting
+    if entry.cancelWalk then entry.cancelWalk() end
+
+    local humanoid = entry.humanoid
+    local deadline = os.clock() + timeout
+    local finished = false
+    local connection
+
+    local function finish()
+        if finished then return end
+        finished = true
+        if connection then connection:Disconnect() end
+        if entry.cancelWalk == finish then entry.cancelWalk = nil end
+        onArrive()
+    end
+    entry.cancelWalk = finish
+
+    connection = humanoid.MoveToFinished:Connect(function(reached : boolean)
+        if reached or os.clock() >= deadline then
+            finish()
+        else
+            humanoid:MoveTo(target)
+        end
+    end)
+    humanoid:MoveTo(target)
+    task.delay(timeout, finish)
+end
+
 -- Walks the bot to stand next to a pad, then calls onArrive exactly once,
 -- whether it got there, got stuck (timeout), or has no body at all.
 function BotAvatarService.walkTo(bot, pad : BasePart, onArrive : () -> ())
-    local entry    = avatars[bot.UserId]
-    local humanoid = entry and entry.humanoid
-    local root     = entry and entry.model and entry.model:FindFirstChild("HumanoidRootPart")
-
-    if not (humanoid and root and humanoid.Health > 0) then
+    local root = getLiveRoot(avatars[bot.UserId])
+    if not root then
         task.delay(BotConfig.NO_AVATAR_ACTION_DELAY, onArrive)
         return
     end
@@ -112,18 +217,25 @@ function BotAvatarService.walkTo(bot, pad : BasePart, onArrive : () -> ())
     local dir = (offset.Magnitude > 0.1) and offset.Unit or Vector3.new(0, 0, 1)
     local target = pad.Position + dir * BotConfig.STAND_OFF_DISTANCE
 
-    local finished = false
-    local connection
-    local function finish()
-        if finished then return end
-        finished = true
-        if connection then connection:Disconnect() end
-        onArrive()
-    end
+    walkToPoint(bot, target, BotConfig.WALK_TIMEOUT, onArrive)
+end
 
-    connection = humanoid.MoveToFinished:Connect(finish)
-    humanoid:MoveTo(target)
-    task.delay(BotConfig.WALK_TIMEOUT, finish)
+-- Walks to any point in the world (used to evacuate to the safe zone)
+function BotAvatarService.walkToPosition(bot, target : Vector3, timeout : number, onArrive : () -> ())
+    walkToPoint(bot, target, timeout, onArrive)
+end
+
+-- The body's HumanoidRootPart while it is alive, or nil
+function BotAvatarService.getRootPart(bot) : BasePart?
+    return getLiveRoot(avatars[bot.UserId])
+end
+
+-- Kills the body; the Died handler respawns it on the bot's plot
+function BotAvatarService.kill(bot)
+    local entry = avatars[bot.UserId]
+    if getLiveRoot(entry) then
+        entry.humanoid.Health = 0
+    end
 end
 
 function BotAvatarService.removeAvatar(bot)

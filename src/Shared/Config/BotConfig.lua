@@ -26,6 +26,19 @@ return {
     STAND_OFF_DISTANCE      = 5,    -- how far from a pad's centre the bot stops
     NO_AVATAR_ACTION_DELAY  = 1.5,  -- delay before acting when the bot has no body
     RESPAWN_DELAY           = 3,    -- seconds before a fallen bot body respawns
+    EVACUATION_REACTION     = { 0.4, 1.5 }, -- {min, max} seconds before a bot starts running to the safe zone
+    SAFE_ZONE_MARGIN        = 3,    -- studs a bot keeps from the safe zone's edges
+
+    -- Roblox's default R15 animations. NPC rigs have no Animate script (that
+    -- is a LocalScript real characters get), so BotAvatarService plays these
+    -- itself. walkSpeed is the Humanoid speed the walk animation was made for.
+    ANIMATIONS = {
+        idle  = "rbxassetid://507766388",
+        walk  = "rbxassetid://507777826",
+        jump  = "rbxassetid://507765000",
+        fall  = "rbxassetid://507767968",
+        walkSpeed = 16,
+    },
 
     -- Strategies are handed out in this order, so a 3-bot match gets one of each
     STRATEGY_ROTATION = { "Builder", "Rusher", "Mechanic" },
