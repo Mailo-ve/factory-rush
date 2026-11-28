@@ -40,7 +40,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   first before debugging the code.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
-  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats), `Network/` (RemoteEvent
+  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression), `Network/` (RemoteEvent
   setup and handlers),
   `Packages/` (vendored third-party code: ProfileStore, Apache 2.0, license in `docs/third-party/`;
   do not edit it, replace the file to upgrade).
@@ -132,10 +132,17 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 ## Roadmap (rough order)
 1. Finish the lobby and open-city map.
 2. Bots so a lobby can always start a match (design agreed in conversation; see below).
-3. Daily rewards with a streak (done: Scrap currency + key on day 7), then XP/levels and win titles.
+3. Daily rewards with a streak (done: Scrap currency + key on day 7). XP/levels and win titles
+   (done: `ProgressionService`, level road panel from the badge; level rewards are defined once
+   in `Progression.rewardsForLevel`, extra ones go in `ProgressionConfig.MILESTONES`).
    Statues (done: Scrap shop at the lobby kiosk, one per plot, small capped bonuses; see
    `docs/STATUES_SPEC.md`). Matches pay Scrap too.
-4. Cosmetics (trails, machine skins, nameplates), then lobby vendors for them.
+4. Cosmetics, in this order. Each one is earned with Scrap or unlocked on the level road:
+   1. **Plot decor** (priority): flags, lamps, barrels, banners placed on your plot.
+   2. **Victory effects**: what plays when you win (lightning strike, factory horn, sparks).
+   3. **Choosable titles**: pick from titles you have earned instead of the automatic one.
+   4. Later: trails, nameplate styles, and machine skins (most art per item, so last).
+   Then lobby vendors for them.
 5. Leaderboard boards wired to real data.
 6. Weekly rotating modifiers and seasonal events; game page icon, thumbnails and description.
 7. Balance pass (upgrade Branch A vs B) and a full end-to-end playtest of the whole loop.
