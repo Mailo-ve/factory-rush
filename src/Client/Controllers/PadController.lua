@@ -141,22 +141,12 @@ local function connectUpgradePrompt(prompt : ProximityPrompt, padId : string)
     end)
 end
 
--- Watches a machine part for its two ProximityPrompts (ServicePrompt,
--- UpgradePrompt) and connects each to the right handler as it appears.
--- Checks existing children first, then keeps listening — order between
--- the two isn't guaranteed since MachineSpawnService adds them one
--- after another in the same frame.
+-- Watches a machine (part or model) for its two ProximityPrompts
+-- (ServicePrompt, UpgradePrompt) and connects each to the right handler
+-- as it appears. Listens on descendants rather than the PrimaryPart: the
+-- client can see the Model arrive before its parts have replicated, so
+-- PrimaryPart may still be nil when ChildAdded fires on the pad.
 local function watchMachinePartForPrompt(machinePart : Instance, padId : string)
-    local promptHost = machinePart
-
-    if machinePart:IsA("Model") then
-        promptHost = machinePart.PrimaryPart
-        if not promptHost then
-            warn("PadController: machine model has no PrimaryPart: " .. padId)
-            return
-        end
-    end
-
     local function tryConnect(child : Instance)
         if not child:IsA("ProximityPrompt") then return end
 
@@ -167,11 +157,11 @@ local function watchMachinePartForPrompt(machinePart : Instance, padId : string)
         end
     end
 
-    for _, child in ipairs(promptHost:GetChildren()) do
-        tryConnect(child)
+    for _, descendant in ipairs(machinePart:GetDescendants()) do
+        tryConnect(descendant)
     end
 
-    promptHost.ChildAdded:Connect(tryConnect)
+    machinePart.DescendantAdded:Connect(tryConnect)
 end
 
 -- Connects ProximityPrompt on an empty pad for building
