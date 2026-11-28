@@ -23,6 +23,11 @@ local DailyRewardController = require(Players.LocalPlayer
 local OverdriveController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.OverdriveController)
 
+local ProgressionController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.ProgressionController)
+local NameplateController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.NameplateController)
+
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
 
@@ -39,3 +44,7 @@ DailyRewardController.init()
 StatueController.init()
 
 OverdriveController.init()
+
+ProgressionController.init()
+
+NameplateController.init()
