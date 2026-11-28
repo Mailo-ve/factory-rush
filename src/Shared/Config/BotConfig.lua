@@ -26,7 +26,10 @@ return {
     STAND_OFF_DISTANCE      = 5,    -- how far from a pad's centre the bot stops
     NO_AVATAR_ACTION_DELAY  = 1.5,  -- delay before acting when the bot has no body
     RESPAWN_DELAY           = 3,    -- seconds before a fallen bot body respawns
-    EVACUATION_REACTION     = { 0.4, 1.5 }, -- {min, max} seconds before a bot starts running to the safe zone
+    HAZARD_REACTION         = { 0.4, 1.5 }, -- {min, max} seconds before a bot reacts to an event announcement
+    COVER_WALK_TIMEOUT      = 8,    -- Floor Is Lava: give up reaching cover after this
+    COVER_JUMP_RANGE        = 6,    -- studs from a machine where the bot starts jumping onto it
+    COVER_JUMP_INTERVAL     = 0.5,  -- seconds between jump attempts
     SAFE_ZONE_MARGIN        = 3,    -- studs a bot keeps from the safe zone's edges
 
     -- Roblox's default R15 animations. NPC rigs have no Animate script (that

@@ -1,7 +1,7 @@
 -- BotManager.lua
 -- Owns: the bot roster for the current match and every decision bots make
 -- Exposes: getFillCount, createBots, startBots, stopBots, clearBots, getBots,
---          beginEvacuation, endEvacuation
+--          beginEvacuation, endEvacuation, beginFloorIsLava, endFloorIsLava
 -- Coordinates: MachineService (the same build/upgrade/service calls a
 --              player's RemoteEvent ends up in), BotAvatarService (bodies),
 --              ParticipantService (so other services can look bots up)
@@ -94,7 +94,11 @@ local function newBot(index : number)
         stepIndex    = 1,
         active       = false,
         busy         = false,   -- true while walking to / acting on a pad
-        evacuating   = false,   -- true during Factory Evacuation; no building meanwhile
+        -- world events the bot is reacting to, { [eventId] = true }.
+        -- While any is set the bot stops building and only takes cover.
+        hazards      = {},
+        coverPending = false,   -- Floor Is Lava: walking to cover right now
+        coverRoot    = nil,     -- Floor Is Lava: the body that already found cover
         nextThinkAt  = 0,
     }
 end
@@ -279,6 +283,70 @@ local function perform(bot, act)
     end
 end
 
+-- ─────────────────────────────────────────
+-- HAZARDS (world events bots react to)
+-- ─────────────────────────────────────────
+
+local function isTakingCover(bot) : boolean
+    return next(bot.hazards) ~= nil
+end
+
+-- Seconds before a bot reacts to a hazard, so they do not all move at once
+local function reactionDelay() : number
+    local range = BotConfig.HAZARD_REACTION
+    return rng:NextNumber(range[1], range[2])
+end
+
+-- Floor Is Lava cover on the bot's own plot. An empty pad is easiest (a
+-- one-stud step); otherwise the bot has to jump onto a machine, like a
+-- player would. Returns the pad part and whether a jump is needed.
+local function pickLavaCover(bot, fromPosition : Vector3) : (BasePart?, boolean)
+    local pads = getPadService().getPlayerPads(bot)
+    if not pads then return nil, false end
+
+    local bestPad, bestJump, bestScore = nil, false, math.huge
+    for padId, record in pairs(pads) do
+        local part = getPadPart(bot, padId)
+        if part then
+            local needsJump = record.state ~= PadState.EMPTY
+            local distance  = (part.Position - fromPosition).Magnitude
+            -- any reachable empty pad beats any machine
+            local score = distance + (needsJump and 1e6 or 0)
+            if score < bestScore then
+                bestPad, bestJump, bestScore = part, needsJump, score
+            end
+        end
+    end
+    return bestPad, bestJump
+end
+
+-- Runs every loop pass during Floor Is Lava. Sends the bot to cover once
+-- per body: a respawned bot has a new root part, so it goes looking again.
+local function seekLavaCover(bot)
+    if bot.coverPending then return end
+    local root = BotAvatarService.getRootPart(bot)
+    if not root or root == bot.coverRoot then return end
+
+    bot.coverPending = true
+    task.delay(reactionDelay(), function()
+        if not bot.hazards.FloorIsLava then
+            bot.coverPending = false
+            return
+        end
+        local pad, needsJump = pickLavaCover(bot, root.Position)
+        if not pad then
+            bot.coverPending = false
+            bot.coverRoot    = root  -- nowhere to go; do not retry for this body
+            return
+        end
+        local target = pad.Position + Vector3.new(0, pad.Size.Y / 2, 0)
+        BotAvatarService.walkToPosition(bot, target, BotConfig.COVER_WALK_TIMEOUT, function()
+            bot.coverPending = false
+            bot.coverRoot    = root
+        end, needsJump)
+    end)
+end
+
 local function think(bot)
     local act = decide(bot)
     if not act then
@@ -290,8 +358,8 @@ local function think(bot)
     -- Overdrive has no pad, so the bot just pauses briefly and buys
     local pad = act.padId and getPadPart(bot, act.padId)
     local function onArrive()
-        -- the match may have ended, or an evacuation started, while walking
-        if bot.active and not bot.evacuating then
+        -- the match may have ended, or a hazard started, while walking
+        if bot.active and not isTakingCover(bot) then
             perform(bot, act)
         end
         bot.busy = false
@@ -350,8 +418,17 @@ function BotManager.startBots()
             task.wait(BotConfig.LOOP_INTERVAL)
             local now = os.clock()
             for _, bot in ipairs(bots) do
-                if bot.active and not bot.busy and not bot.evacuating and now >= bot.nextThinkAt then
-                    -- pcall so one bot hitting an error never stops the others
+                -- pcall so one bot hitting an error never stops the others
+                if not bot.active then
+                    continue
+                elseif bot.hazards.FloorIsLava and not bot.hazards.FactoryEvacuation then
+                    -- (the safe zone is not Platform, so evacuating covers lava too)
+                    local ok, err = pcall(seekLavaCover, bot)
+                    if not ok then
+                        bot.coverPending = false
+                        warn("BotManager: " .. bot.DisplayName .. " cover error: " .. tostring(err))
+                    end
+                elseif not bot.busy and not isTakingCover(bot) and now >= bot.nextThinkAt then
                     local ok, err = pcall(think, bot)
                     if not ok then
                         bot.busy = false
@@ -383,38 +460,59 @@ local function pickSafeZonePoint(safeZone : BasePart) : Vector3
     return safeZone.CFrame:PointToWorldSpace(localPoint)
 end
 
--- Called by EventManager when Factory Evacuation starts: the bot version
--- of a player reading the EVACUATE banner. Each bot drops what it is
+-- Clears one hazard; the bot goes back to work once none are left
+local function endHazard(hazardId : string)
+    for _, bot in ipairs(bots) do
+        if bot.hazards[hazardId] then
+            bot.hazards[hazardId] = nil
+            if not isTakingCover(bot) then
+                scheduleNextThink(bot)
+            end
+        end
+    end
+end
+
+-- Called by EventManager when Factory Evacuation is announced: the bot
+-- version of a player reading the banner. Each bot drops what it is
 -- doing and, after a short human-like reaction time, runs for the zone.
 function BotManager.beginEvacuation(safeZone : BasePart, timeout : number)
     for _, bot in ipairs(bots) do
         if bot.active then
-            bot.evacuating = true
-            local reaction = BotConfig.EVACUATION_REACTION
-            task.delay(rng:NextNumber(reaction[1], reaction[2]), function()
-                if not bot.evacuating then return end
+            bot.hazards.FactoryEvacuation = true
+            task.delay(reactionDelay(), function()
+                if not bot.hazards.FactoryEvacuation then return end
                 BotAvatarService.walkToPosition(bot, pickSafeZonePoint(safeZone), timeout, function() end)
             end)
         end
     end
 end
 
--- Called by EventManager when the evacuation ends: back to work
 function BotManager.endEvacuation()
+    endHazard("FactoryEvacuation")
+end
+
+-- Called by EventManager when Floor Is Lava is announced. The loop then
+-- keeps each bot off the Platform (see seekLavaCover), including after
+-- it respawns, until endFloorIsLava.
+function BotManager.beginFloorIsLava()
     for _, bot in ipairs(bots) do
-        if bot.evacuating then
-            bot.evacuating = false
-            scheduleNextThink(bot)
+        if bot.active then
+            bot.hazards.FloorIsLava = true
+            bot.coverRoot = nil
         end
     end
+end
+
+function BotManager.endFloorIsLava()
+    endHazard("FloorIsLava")
 end
 
 -- Stops all decisions. Called at match end BEFORE the services drop the
 -- bots' data, so no bot acts on a player record that no longer exists.
 function BotManager.stopBots()
     for _, bot in ipairs(bots) do
-        bot.active     = false
-        bot.evacuating = false
+        bot.active  = false
+        bot.hazards = {}
     end
     if loopThread and coroutine.running() ~= loopThread then
         task.cancel(loopThread)
