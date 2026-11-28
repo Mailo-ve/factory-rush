@@ -21,6 +21,13 @@ local PlayerDataService = require(ServerScriptService.Server.Services.PlayerData
 local CurrencyService   = require(ServerScriptService.Server.Services.CurrencyService)
 local InventoryService  = require(ServerScriptService.Server.Services.InventoryService)
 local StatueService     = require(ServerScriptService.Server.Services.StatueService)
+local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+
+-- lazy: ProgressionService requires MachineService, which this file has
+-- no reason to load at boot
+local function getProgressionService()
+    return require(ServerScriptService.Server.Services.ProgressionService)
+end
 
 local DailyRewardService = {}
 
@@ -105,6 +112,7 @@ function DailyRewardService.claim(player : Player) : (boolean, string?)
     local reward = DailyRewardConfig.REWARDS[getRewardIndex(streak)]
     local scrap  = math.floor(reward.scrap * StatueService.getEquippedMultiplier(player, "scrapDailyMultiplier"))
     CurrencyService.add(player, DailyRewardConfig.CURRENCY_ID, scrap)
+    getProgressionService().grantBonus(player, ProgressionConfig.XP_FOR_DAILY_CLAIM, "Daily reward")
     if reward.item and ItemConfig[reward.item] then
         InventoryService.grantItem(player, reward.item, reward.itemAmount or 1)
     else

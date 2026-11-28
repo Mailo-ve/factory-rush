@@ -38,6 +38,9 @@ local TEMPLATE = {
     -- lastClaimDay 0 = never claimed (day 0 is 1 Jan 1970)
     dailyReward        = { lastClaimDay = 0, streak = 0 },
     statues            = { owned = {}, equipped = false },
+    -- total XP only; the level is worked out from it (Shared/Util/Progression).
+    -- lastBonusDay: UTC day of the last "first match today" XP bonus
+    progression        = { xp = 0, lastBonusDay = 0 },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)

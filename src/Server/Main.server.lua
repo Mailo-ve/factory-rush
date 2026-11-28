@@ -28,6 +28,7 @@ local DailyRewardService    = require(ServerScriptService.Server.Services.DailyR
 local DailyRewardEventHandler = require(ServerScriptService.Server.Network.DailyRewardEventHandler)
 local StatueEventHandler    = require(ServerScriptService.Server.Network.StatueEventHandler)
 local StatueService         = require(ServerScriptService.Server.Services.StatueService)
+local ProgressionService    = require(ServerScriptService.Server.Services.ProgressionService)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -54,6 +55,7 @@ DailyRewardService.init()
 DailyRewardEventHandler.init()
 StatueService.init()
 StatueEventHandler.init()
+ProgressionService.init()
 
 -- MatchManager last — starts listening for players joining
 -- By this point all listeners are connected and ready

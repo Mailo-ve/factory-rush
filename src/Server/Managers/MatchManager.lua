@@ -83,6 +83,10 @@ local function getCurrencyService()
     return require(ServerScriptService.Server.Services.CurrencyService)
 end
 
+local function getProgressionService()
+    return require(ServerScriptService.Server.Services.ProgressionService)
+end
+
 local function getNotificationService()
     return require(ServerScriptService.Server.Services.NotificationService)
 end
@@ -137,10 +141,11 @@ end
 
 -- Saves one player's data and removes them from all services
 -- isWinner: true increments their savedWins before saving
--- finished: true when they were still in when the match ended (earns Scrap);
---           false when they left mid-match
+-- finished: true when they were still in when the match ended (earns Scrap
+--           and XP); false when they left mid-match
+-- placement: { rank, participantCount } for finished players, nil otherwise
 -- Called both during endMatch and when a player leaves mid-match
-local function cleanupPlayer(player : Player, isWinner : boolean, finished : boolean)
+local function cleanupPlayer(player : Player, isWinner : boolean, finished : boolean, placement)
     local PlayerDataService = require(ServerScriptService.Server.Services.PlayerDataService)
     local data                  = PlayerDataService.get(player)
 
@@ -160,6 +165,17 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
         getCurrencyService().add(player, DailyRewardConfig.CURRENCY_ID, amount)
         getNotificationService().notify(player, "+" .. amount .. " " .. DailyRewardConfig.CURRENCY_NAME
             .. (isWinner and " for winning" or " for finishing the match"), "info", 5)
+    end
+
+    -- XP reads their machines, so this runs before MachineService.removePlayer
+    if data and finished and placement then
+        getProgressionService().awardMatch(player, {
+            isWinner         = isWinner,
+            rank             = placement.rank,
+            participantCount = placement.participantCount,
+        })
+    else
+        getProgressionService().forgetMatch(player)
     end
 
     if data then
@@ -203,18 +219,26 @@ local function endMatch(winnerPlayer : Player?)
     local standings = {}
     for _, player in ipairs(finishedPlayers) do
         table.insert(standings, {
-            name  = player.DisplayName,
-            money = EconomyService.getMoney(player),
+            name   = player.DisplayName,
+            money  = EconomyService.getMoney(player),
+            userId = player.UserId,
         })
     end
     table.sort(standings, function(a, b) return a.money > b.money end)
+    local rankByUserId = {}
+    for rank, entry in ipairs(standings) do
+        rankByUserId[entry.userId] = rank
+    end
     MatchStatsService.finish(winnerPlayer)   -- reads money, so before cleanup
 
     transitionTo(GameState.ENDING, finishedPlayers, { standings = standings })
 
     for _, player in ipairs(finishedPlayers) do
         local isWinner = winnerPlayer ~= nil and player.UserId == winnerPlayer.UserId
-        cleanupPlayer(player, isWinner, true)
+        cleanupPlayer(player, isWinner, true, {
+            rank             = rankByUserId[player.UserId],
+            participantCount = #standings,
+        })
     end
     -- after cleanup: the Scrap reward above reads each player's locked statue
     StatueService.releaseAll()
@@ -279,6 +303,7 @@ local function startMatch(players : {Player})
     transitionTo(GameState.PLAYING, players)
 
     MatchStatsService.begin(players)   -- every economy exists by now
+    getProgressionService().beginMatch(players)   -- starts the minutes-played clock
     for _, player in ipairs(players) do
         OverdriveService.sendState(player)   -- level 0 and the first price (bots are skipped)
     end
