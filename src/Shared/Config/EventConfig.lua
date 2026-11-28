@@ -3,6 +3,10 @@
 -- One is picked at random roughly every EVENT_INTERVAL seconds
 -- Pure metadata here — EventManager owns what each id actually does
 
+-- Factory Evacuation phases (seconds), named so its duration can be derived
+local EVACUATE_TIME = 10
+local LOCKDOWN_TIME = 5
+
 return {
     {
         id          = "AllMachinesBreak",
@@ -35,7 +39,13 @@ return {
         id          = "FactoryEvacuation",
         name        = "Factory Evacuation",
         description = "Alarms are sounding! Evacuate to the marked safe zone immediately.",
-        duration    = 15,
+        -- Two phases: evacuateTime to reach the zone, then lockdownTime
+        -- during which anyone outside it is killed. duration is their sum.
+        evacuateTime   = EVACUATE_TIME,
+        lockdownTime   = LOCKDOWN_TIME,
+        duration       = EVACUATE_TIME + LOCKDOWN_TIME,
+        respawnGrace   = 4,    -- seconds after respawning before you can be killed again
         safeZoneHeight = 30,   -- how far above/below the part still counts as inside (jumping)
+        blinkInterval  = 0.4,  -- seconds between green/red flashes of the zone outline
     },
 }

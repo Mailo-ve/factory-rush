@@ -268,6 +268,24 @@ local function hideEventBanner()
     if ui.eventBanner then ui.eventBanner.Enabled = false end
 end
 
+-- Banner whose subtitle ends in a live "(Ns)" countdown. It stays up at
+-- 0s; the server's next message replaces or hides it.
+local function showCountdownBanner(title : string, subtitle : string, color : Color3, seconds : number)
+    showEventBanner(title, subtitle, color, nil)
+
+    eventBannerThread = task.spawn(function()
+        local remaining = seconds
+        while remaining >= 0 do
+            if ui.eventBannerSubtitle then
+                ui.eventBannerSubtitle.Text = subtitle .. " " .. remaining .. "s"
+            end
+            task.wait(1)
+            remaining -= 1
+        end
+        eventBannerThread = nil
+    end)
+end
+
 local function showEventAnnouncement(eventName : string, description : string, countdown : number)
     stopEventBannerTimer()
     if ui.eventBannerCard then ui.eventBannerCard.BackgroundColor3 = Color3.fromRGB(120, 40, 40) end
@@ -318,9 +336,14 @@ local function onWorldEvent(payload : {[string]: any})
         hideEventBanner()
 
     elseif action == "EVACUATION_START" then
-        showEventBanner("EVACUATE",
-            "Get to the marked safe zone now!",
-            Color3.fromRGB(150, 40, 20), nil)
+        showCountdownBanner("EVACUATE",
+            "Get to the flashing safe zone! Lockdown in",
+            Color3.fromRGB(150, 40, 20), payload.evacuateTime)
+
+    elseif action == "EVACUATION_LOCKDOWN" then
+        showCountdownBanner("LOCKDOWN",
+            "Anyone outside the safe zone is eliminated! Ends in",
+            Color3.fromRGB(110, 20, 20), payload.remaining)
 
     elseif action == "EVACUATION_END" then
         hideEventBanner()

@@ -18,7 +18,11 @@ local Lighting             = game:GetService("Lighting")
 local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
 local MatchConfig  = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local PlotConfig    = require(ReplicatedStorage.Shared.Config.PlotConfig)
+local BotConfig      = require(ReplicatedStorage.Shared.Config.BotConfig)
 local MatchEvent      = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
+
+-- Bot bodies only; this service requires nothing but config, so no cycle
+local BotAvatarService = require(ServerScriptService.Server.Services.BotAvatarService)
 
 local function getPadService()
     return require(ServerScriptService.Server.Services.PadService)
@@ -34,6 +38,9 @@ local function getPlotSetup()
 end
 local function getMatchManager()
     return require(ServerScriptService.Server.Managers.MatchManager)
+end
+local function getBotManager()
+    return require(ServerScriptService.Server.Managers.BotManager)
 end
 
 local EventManager = {}
@@ -221,47 +228,101 @@ EVENT_HANDLERS.FloorIsLava = {
     end,
 }
 
--- Unlike Floor Is Lava, this only checks once, at the deadline — you
--- have the whole duration to reach the safe zone. If the match ends
--- first (forced), nobody is punished.
+-- True if a position is inside the safe zone's footprint. Uses the part's
+-- local space, so a rotated zone still works.
+local function isInSafeZone(safeZone : BasePart, height : number, position : Vector3) : boolean
+    local rel = safeZone.CFrame:PointToObjectSpace(position)
+    return math.abs(rel.X) <= safeZone.Size.X / 2
+        and math.abs(rel.Z) <= safeZone.Size.Z / 2
+        and math.abs(rel.Y) <= height
+end
+
+-- Everyone who can be caught outside: players and bot bodies alike, each
+-- with its own way to die and how long it takes to come back
+local function getEvacuationTargets() : {any}
+    local targets   = {}
+    local PlotSetup = getPlotSetup()
+
+    for _, player in ipairs(getMatchPlayers()) do
+        local character = player.Character
+        local rootPart  = character and character:FindFirstChild("HumanoidRootPart")
+        if rootPart then
+            table.insert(targets, {
+                userId      = player.UserId,
+                rootPart    = rootPart,
+                respawnTime = Players.RespawnTime,
+                kill        = function() PlotSetup.killAndRespawnAtPlot(player) end,
+            })
+        end
+    end
+
+    for _, bot in ipairs(getBotManager().getBots()) do
+        local rootPart = BotAvatarService.getRootPart(bot)
+        if rootPart then
+            table.insert(targets, {
+                userId      = bot.UserId,
+                rootPart    = rootPart,
+                respawnTime = BotConfig.RESPAWN_DELAY,
+                kill        = function() BotAvatarService.kill(bot) end,
+            })
+        end
+    end
+
+    return targets
+end
+
+-- Two phases. Evacuate: evacuateTime seconds to reach the zone, nothing
+-- happens yet. Lockdown: until the event ends, anyone outside the zone
+-- is killed on every tick. Respawning puts you back on your plot, so a
+-- killed participant gets a grace period like Floor Is Lava.
 EVENT_HANDLERS.FactoryEvacuation = {
-    start = function(instance)
+    start = function(instance, event)
         local safeZone = workspace:FindFirstChild("SafeZone")
         if not safeZone then
             warn("EventManager: no SafeZone found in workspace")
             return false
         end
 
-        instance.data.safeZone = safeZone
+        instance.data.safeZone    = safeZone
+        instance.data.lockAt      = os.clock() + event.evacuateTime
+        instance.data.locked      = false
+        instance.data.immuneUntil = {}
 
-        MatchEvent:FireAllClients({ action = "EVACUATION_START" })
+        MatchEvent:FireAllClients({
+            action        = "EVACUATION_START",
+            evacuateTime  = event.evacuateTime,
+            blinkInterval = event.blinkInterval,
+        })
+        getBotManager().beginEvacuation(safeZone, event.duration)
     end,
 
-    stop = function(instance, forced)
-        MatchEvent:FireAllClients({ action = "EVACUATION_END" })
-        if forced then return end
+    tick = function(instance)
+        local data = instance.data
+        local now  = os.clock()
+        if now < data.lockAt then return end
 
-        local safeZone = instance.data.safeZone
-        local halfX    = safeZone.Size.X / 2
-        local halfZ    = safeZone.Size.Z / 2
-        local height   = instance.event.safeZoneHeight
-        local PlotSetup = getPlotSetup()
+        if not data.locked then
+            data.locked = true
+            MatchEvent:FireAllClients({
+                action    = "EVACUATION_LOCKDOWN",
+                remaining = math.max(1, math.ceil(instance.endTime - now)),
+            })
+        end
 
-        for _, player in ipairs(getMatchPlayers()) do
-            local character = player.Character
-            local rootPart  = character and character:FindFirstChild("HumanoidRootPart")
-
-            if rootPart then
-                -- position relative to the part, so rotation is handled for us
-                local rel = safeZone.CFrame:PointToObjectSpace(rootPart.Position)
-                local inside = math.abs(rel.X) <= halfX
-                    and math.abs(rel.Z) <= halfZ
-                    and math.abs(rel.Y) <= height
-                if not inside then
-                    PlotSetup.killAndRespawnAtPlot(player)
-                end
+        local event = instance.event
+        for _, target in ipairs(getEvacuationTargets()) do
+            local protectedUntil = data.immuneUntil[target.userId]
+            if (not protectedUntil or now >= protectedUntil)
+                and not isInSafeZone(data.safeZone, event.safeZoneHeight, target.rootPart.Position) then
+                data.immuneUntil[target.userId] = now + target.respawnTime + event.respawnGrace
+                target.kill()
             end
         end
+    end,
+
+    stop = function()
+        MatchEvent:FireAllClients({ action = "EVACUATION_END" })
+        getBotManager().endEvacuation()
     end,
 }
 
