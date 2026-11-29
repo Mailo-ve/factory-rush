@@ -223,6 +223,10 @@ local function signText(part, face, text, textColor, bgColor, canvasW, canvasH, 
     local g = Instance.new("SurfaceGui")
     g.Face = face
     g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+    -- TextScaled stops growing at 100 px, so a large canvas leaves the text
+    -- small. Normalize every sign to 150 px on its short side.
+    local k = 150 / math.min(canvasW, canvasH)
+    canvasW, canvasH = math.floor(canvasW * k), math.floor(canvasH * k)
     g.CanvasSize = Vector2.new(canvasW, canvasH)
     g.LightInfluence = 0
     g.Brightness = 1.4
@@ -281,13 +285,15 @@ end
 local function cleanup()
     local removed = 0
     local old = workspace:FindFirstChild("LobbyScenery")
+    -- unparent instead of Destroy: Ctrl+Z cannot bring back a destroyed
+    -- instance (that is what the "Parent property is locked" spam was)
     if old then
-        old:Destroy()
+        old.Parent = nil
         removed = removed + 1
     end
     for _, inst in ipairs(Lighting:GetChildren()) do
         if inst:GetAttribute("LobbyScenery") then
-            inst:Destroy()
+            inst.Parent = nil
             removed = removed + 1
         end
     end
