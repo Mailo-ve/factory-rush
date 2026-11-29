@@ -41,6 +41,9 @@ local TEMPLATE = {
     -- total XP only; the level is worked out from it (Shared/Util/Progression).
     -- lastBonusDay: UTC day of the last "first match today" XP bonus
     progression        = { xp = 0, lastBonusDay = 0 },
+    -- match money earned across every match (spending does not subtract);
+    -- ranked on the TOP EARNERS lobby board
+    lifetimeEarned     = 0,
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)

@@ -1,6 +1,6 @@
 -- EconomyService.lua
 -- Owns: all player money balances and the production tick
--- Exposes: getMoney, addMoney, deductMoney, canAfford, setCurrentIncome,
+-- Exposes: getMoney, getEarned, addMoney, deductMoney, canAfford, setCurrentIncome,
 --          initPlayer, removePlayer, startTick, stopTick
 -- Does not: know what machines exist, handle purchasing logic,
 --           persist data, check win conditions
@@ -26,6 +26,7 @@ local EconomyService = {}
 --     player        : Player,
 --     money         : number,
 --     currentIncome : number,   -- set by MachineService on every purchase
+--     earned        : number,   -- money gained this match; spending does not lower it
 -- }
 local playerEconomy = {}
 
@@ -91,12 +92,14 @@ local function processTick()
         if data.currentIncome > 0 then
             local earned = math.floor(data.currentIncome * multiplier)
             data.money   = data.money + earned
+            data.earned  = data.earned + earned
             fireMoneyUpdate(userId)
         end
 
         local marketBossReward = ModifierManager.checkMarketBoss(data.player, data.money)
         if marketBossReward then
-            data.money = data.money + marketBossReward
+            data.money  = data.money + marketBossReward
+            data.earned = data.earned + marketBossReward
             fireMoneyUpdate(userId)
         end
     end
@@ -122,6 +125,7 @@ function EconomyService.initPlayer(player : Player)
         player        = player,
         money         = startingMoney,
         currentIncome = 0,
+        earned        = 0,   -- starting money is a gift, not earnings
     }
     -- Push initial state to client immediately so UI starts correctly
     fireMoneyUpdate(player.UserId)
@@ -141,6 +145,13 @@ function EconomyService.getMoney(player : Player) : number
 end
 
 -- Returns the player's current income per tick (set by MachineService)
+-- Returns the money the player gained this match (income, caches, bonuses).
+-- 0 when they are not in the economy, so cleanup code can call it safely.
+function EconomyService.getEarned(player : Player) : number
+    local data = playerEconomy[player.UserId]
+    return data and data.earned or 0
+end
+
 function EconomyService.getIncome(player : Player) : number
     local data = playerEconomy[player.UserId]
     assert(data, "EconomyService.getIncome: player not initialized: " .. player.DisplayName)
@@ -154,7 +165,8 @@ function EconomyService.addMoney(player : Player, amount : number)
     local data = playerEconomy[player.UserId]
     assert(data, "EconomyService.addMoney: player not initialized: " .. player.DisplayName)
 
-    data.money = data.money + math.floor(amount)
+    data.money  = data.money + math.floor(amount)
+    data.earned = data.earned + math.floor(amount)
     fireMoneyUpdate(player.UserId)
 end
 

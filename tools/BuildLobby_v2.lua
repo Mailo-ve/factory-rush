@@ -853,7 +853,7 @@ local function buildBoard(parent, name, u, title)
         box(m, "Post", u + du, v - 0.7, 0, 0.8, 12, 0.8, C.darkMetal, Enum.Material.Metal)
     end
     local board = box(parent, name, u, v, y0, 12, 7, 0.6, Color3.fromRGB(16, 20, 26), Enum.Material.Metal)
-    signText(board, Enum.NormalId.Back, title, C.blue, Color3.fromRGB(12, 16, 22), 1200, 700, "Rankings open soon")
+    signText(board, Enum.NormalId.Back, title, C.blue, Color3.fromRGB(12, 16, 22), 1200, 700, "Updated every few minutes")   -- LeaderboardService draws the rows in play
     addLight(board, 20, 1.0, C.blue)
     local function edge(du, dy, sx, sy)
         noCollide(box(m, "Frame", u + du, v + 0.1, y0 + dy, sx, sy, 0.8, C.blue, Enum.Material.Neon))
@@ -1153,7 +1153,7 @@ local function build()
     buildHangout(ROOT)
 
     buildBoard(boards, "LeaderboardWins", BOARD_WINS_U, "TOP WINS")
-    buildBoard(boards, "LeaderboardMoney", BOARD_MONEY_U, "TOP MONEY")
+    buildBoard(boards, "LeaderboardMoney", BOARD_MONEY_U, "TOP EARNERS")
 
     -- lamps: along the plaza road, at the exits, and down both streets
     local lamps = {

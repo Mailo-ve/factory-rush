@@ -40,7 +40,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   first before debugging the code.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
-  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression), `Network/` (RemoteEvent
+  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard), `Network/` (RemoteEvent
   setup and handlers),
   `Packages/` (vendored third-party code: ProfileStore, Apache 2.0, license in `docs/third-party/`;
   do not edit it, replace the file to upgrade).
@@ -143,7 +143,8 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
    3. **Choosable titles**: pick from titles you have earned instead of the automatic one.
    4. Later: trails, nameplate styles, and machine skins (most art per item, so last).
    Then lobby vendors for them.
-5. Leaderboard boards wired to real data.
+5. Leaderboard boards wired to real data (done: `LeaderboardService`, all-time wins and lifetime
+   earnings; weekly boards later, once there are enough players to fill them).
 6. Weekly rotating modifiers and seasonal events; game page icon, thumbnails and description.
 7. Balance pass (upgrade Branch A vs B) and a full end-to-end playtest of the whole loop.
 

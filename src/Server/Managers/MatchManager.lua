@@ -87,6 +87,10 @@ local function getProgressionService()
     return require(ServerScriptService.Server.Services.ProgressionService)
 end
 
+local function getLeaderboardService()
+    return require(ServerScriptService.Server.Services.LeaderboardService)
+end
+
 local function getNotificationService()
     return require(ServerScriptService.Server.Services.NotificationService)
 end
@@ -178,8 +182,14 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
         getProgressionService().forgetMatch(player)
     end
 
+    -- read before EconomyService.removePlayer below forgets this match's money
+    if data and ParticipantService.isHuman(player) then
+        data.lifetimeEarned = (data.lifetimeEarned or 0) + EconomyService.getEarned(player)
+    end
+
     if data then
         PlayerDataService.save(player)
+        getLeaderboardService().submit(player)
     end
 
     EconomyService.removePlayer(player)
