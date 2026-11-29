@@ -13,14 +13,11 @@ local OverdriveConfig = require(ReplicatedStorage.Shared.Config.OverdriveConfig)
 local MachineEvent    = ReplicatedStorage.Shared.RemoteEvents.MachineEvent
 local EconomyEvent    = ReplicatedStorage.Shared.RemoteEvents.EconomyEvent
 
+local UITheme = require(script.Parent.Parent.UITheme)
+
 local OverdriveController = {}
 
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-
-local COLORS = {
-    ready    = Color3.fromRGB(180, 100, 50),
-    disabled = Color3.fromRGB(70, 70, 80),
-}
 
 local ui = {}
 local state = {
@@ -51,9 +48,11 @@ local function render()
     end
 
     local ready = canAfford() and not state.pending
-    ui.button.BackgroundColor3 = ready and COLORS.ready or COLORS.disabled
-    ui.button.AutoButtonColor  = ready
-    ui.stroke.Enabled          = ready
+    UITheme.setButtonStyle(ui.button, ready and "primary" or "disabled")
+    -- the labels sit inside the button, so they follow its text color
+    local textColor = ready and UITheme.COLORS.dark or UITheme.COLORS.subtext
+    ui.title.TextColor3  = textColor
+    ui.detail.TextColor3 = textColor
 end
 
 local function onPressed()
@@ -65,10 +64,9 @@ end
 
 function OverdriveController.init()
     local hud = playerGui:WaitForChild("HUD")
-    ui.button = hud:WaitForChild("OverdriveButton")
+    ui.button = hud:WaitForChild("TopCenter"):WaitForChild("OverdriveButton")
     ui.title  = ui.button:WaitForChild("TitleLabel")
     ui.detail = ui.button:WaitForChild("DetailLabel")
-    ui.stroke = ui.button:WaitForChild("Stroke")
 
     ui.button.Activated:Connect(onPressed)
 

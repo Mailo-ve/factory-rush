@@ -1,527 +1,350 @@
 -- UIBuilder.lua
--- Creates all UI elements programmatically
--- All element names must match UIService.collectUIReferences() exactly
--- Called once from Main.client.lua before UIService.init()
--- World-first design: ShopPanel removed, StatsPanel added
--- Gameplay interactions happen through world ProximityPrompts, not HUD buttons
+-- Creates the screen UI layouts programmatically, all in the UITheme style.
+-- Layout only: UIService and the controllers fill in text and state.
+-- Element names must match what UIService and the controllers look up.
+-- Called once from Main.client.lua before UIService.init().
+--
+-- Screen zones are described at the top of UITheme.lua. Pieces that
+-- share a zone sit in one container with a list layout, so they stack
+-- instead of overlapping, and the container shrinks as a whole on small
+-- screens (UITheme.autoScale).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players           = game:GetService("Players")
 
-local MachineConfig = require(ReplicatedStorage.Shared.Config.MachineConfig)
-local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
-local UIConfig      = require(ReplicatedStorage.Shared.Config.UIConfig)
 local DailyRewardConfig = require(ReplicatedStorage.Shared.Config.DailyRewardConfig)
 local ItemConfig        = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local StatueConfig      = require(ReplicatedStorage.Shared.Config.StatueConfig)
 local StatueModel       = require(ReplicatedStorage.Shared.Util.StatueModel)
+local UITheme           = require(script.Parent.UITheme)
 
-local player    = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local COLORS, FONTS, LAYER = UITheme.COLORS, UITheme.FONTS, UITheme.LAYER
+local MARGIN = UITheme.MARGIN
 
 local UIBuilder = {}
 
--- ─────────────────────────────────────────
--- COLORS AND FONTS
--- ─────────────────────────────────────────
+-- Widths of the top-center stack and the top-right leaderboard
+local TOP_WIDTH         = 320
+local LEADERBOARD_WIDTH = 230
 
-local COLORS = {
-    background      = Color3.fromRGB(30, 30, 40),
-    panel           = Color3.fromRGB(45, 45, 60),
-    button          = Color3.fromRGB(60, 120, 200),
-    buttonBranch    = Color3.fromRGB(180, 100, 50),
-    text            = Color3.fromRGB(255, 255, 255),
-    subtext         = Color3.fromRGB(180, 180, 200),
-    accent          = Color3.fromRGB(100, 220, 130),
-    accentDark      = Color3.fromRGB(46, 150, 80),
-    gold            = Color3.fromRGB(255, 206, 90),
-    danger          = Color3.fromRGB(220, 80, 80),
-    transparent     = Color3.fromRGB(0, 0, 0),
-}
-
-local FONTS = {
-    header  = Enum.Font.GothamBold,
-    body    = Enum.Font.Gotham,
-    mono    = Enum.Font.RobotoMono,
-}
-
--- ─────────────────────────────────────────
--- PRIVATE HELPERS
--- ─────────────────────────────────────────
-
-local function makeScreenGui(name, enabled)
-    local gui               = Instance.new("ScreenGui")
-    gui.Name                = name
-    gui.ResetOnSpawn        = false
-    gui.IgnoreGuiInset      = true
-    gui.Enabled             = enabled
-    gui.Parent              = playerGui
-    return gui
+local function hudScale(frame : GuiObject)
+    UITheme.autoScale(frame, UITheme.HUD_DESIGN_WIDTH, UITheme.HUD_DESIGN_HEIGHT)
 end
 
-local function makeFrame(parent, name, position, size, color, transparency)
-    local frame                     = Instance.new("Frame")
-    frame.Name                      = name
-    frame.Position                  = position
-    frame.Size                      = size
-    frame.BackgroundColor3          = color or COLORS.panel
-    frame.BackgroundTransparency    = transparency or 0
-    frame.BorderSizePixel           = 0
-    frame.Parent                    = parent
-    return frame
-end
-
-local function makeLabel(parent, name, text, position, size, fontSize, color, font)
-    local label                     = Instance.new("TextLabel")
-    label.Name                      = name
-    label.Text                      = text
-    label.Position                  = position
-    label.Size                      = size
-    label.BackgroundTransparency    = 1
-    label.TextColor3                = color or COLORS.text
-    label.Font                      = font or FONTS.body
-    label.TextSize                  = fontSize or 16
-    label.TextXAlignment            = Enum.TextXAlignment.Left
-    label.TextYAlignment            = Enum.TextYAlignment.Center
-    label.Parent                    = parent
+local function leftLabel(label : TextLabel) : TextLabel
+    label.TextXAlignment = Enum.TextXAlignment.Left
     return label
 end
 
-local function makeButton(parent, name, text, position, size, color)
-    local button                    = Instance.new("TextButton")
-    button.Name                     = name
-    button.Text                     = text
-    button.Position                 = position
-    button.Size                     = size
-    button.BackgroundColor3         = color or COLORS.button
-    button.TextColor3               = COLORS.text
-    button.Font                     = FONTS.header
-    button.TextSize                 = 15
-    button.BorderSizePixel          = 0
-    button.AutoButtonColor          = true
-    button.Parent                   = parent
-
-    local corner        = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent       = button
-
-    return button
-end
-
-local function addCorner(frame, radius)
-    local corner        = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, radius or 12)
-    corner.Parent       = frame
-end
-
-local function addPadding(frame, padding)
-    local pad           = Instance.new("UIPadding")
-    pad.PaddingTop      = UDim.new(0, padding)
-    pad.PaddingBottom   = UDim.new(0, padding)
-    pad.PaddingLeft     = UDim.new(0, padding)
-    pad.PaddingRight    = UDim.new(0, padding)
-    pad.Parent          = frame
-end
-
-local function addListLayout(frame, direction, padding)
-    local layout                = Instance.new("UIListLayout")
-    layout.FillDirection        = direction or Enum.FillDirection.Vertical
-    layout.Padding              = UDim.new(0, padding or 8)
-    layout.SortOrder            = Enum.SortOrder.LayoutOrder
-    layout.Parent               = frame
-end
-
-local function buildNoticeToast()
-    local gui = makeScreenGui("NoticeToast", false)
-    gui.IgnoreGuiInset = false
-
-    local card = makeFrame(gui, "Card",
-        UDim2.new(0.5, -170, 0.78, 0),
-        UDim2.new(0, 340, 0, 46),
-        Color3.fromRGB(235, 225, 225), 0)
-    addCorner(card, 12)
-
-    local label = makeLabel(card, "Label", "",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 1, 0),
-        18, Color3.fromRGB(150, 20, 20), FONTS.header)
-    label.TextXAlignment = Enum.TextXAlignment.Center
+local function rightLabel(label : TextLabel) : TextLabel
+    label.TextXAlignment = Enum.TextXAlignment.Right
+    return label
 end
 
 -- ─────────────────────────────────────────
--- WAITING SCREEN
+-- LOBBY STATUS (top center, lobby only)
+-- Queue state and the pre-match countdown, in one compact card.
 -- ─────────────────────────────────────────
 
-local function buildWaitingScreen()
-    local gui = makeScreenGui("WaitingScreen", false)
-    gui.IgnoreGuiInset = false
+local function buildLobbyStatus()
+    local gui = UITheme.screenGui(playerGui, "LobbyStatus", LAYER.hud, true)
 
-    local card = makeFrame(gui, "Card",
-        UDim2.new(0.5, -150, 0, 16),
-        UDim2.new(0, 300, 0, 90),
-        COLORS.panel, 0)
-    addCorner(card, 16)
-    addPadding(card, 16)
+    local card = UITheme.panel(gui, "Card", UDim2.new(0.5, 0, 0, 8), UDim2.new(0, 360, 0, 62))
+    card.AnchorPoint = Vector2.new(0.5, 0)
+    UITheme.padding(card, 8)
+    hudScale(card)
 
-    local title = makeLabel(card, "Title", "Waiting for Players",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0.45, 0),
-        18, COLORS.text, FONTS.header)
-    title.TextXAlignment = Enum.TextXAlignment.Center
+    local title = UITheme.label(card, "Title", "", FONTS.header, 22, COLORS.text)
+    title.Size = UDim2.new(1, 0, 0, 26)
 
-    local sub = makeLabel(card, "Subtitle",
-        "Match starts when enough players join",
-        UDim2.new(0, 0, 0.5, 0),
-        UDim2.new(1, 0, 0.4, 0),
-        13, COLORS.subtext, FONTS.body)
-    sub.TextXAlignment = Enum.TextXAlignment.Center
+    local subtitle = UITheme.label(card, "Subtitle", "", FONTS.body, 14, COLORS.subtext)
+    subtitle.Position = UDim2.new(0, 0, 0, 26)
+    subtitle.Size = UDim2.new(1, 0, 0, 20)
+    subtitle.TextWrapped = true
 end
 
 -- ─────────────────────────────────────────
--- COUNTDOWN SCREEN
+-- MATCH HUD
 -- ─────────────────────────────────────────
 
-local function buildCountdownScreen()
-    local gui = makeScreenGui("CountdownScreen", false)
+-- Money, race-to-the-goal bar, income and the match timer
+local function buildMoneyCard(stack)
+    local card = UITheme.panel(stack, "MoneyCard", UDim2.new(), UDim2.new(1, 0, 0, 92))
+    card.LayoutOrder = 1
+    UITheme.padding(card, 10)
 
-    local overlay = makeFrame(gui, "Overlay",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 1, 0),
-        COLORS.background, 0.4)
+    leftLabel(UITheme.label(card, "MoneyLabel", "$0", FONTS.number, 28, COLORS.amber)).Size = UDim2.new(0.7, 0, 0, 30)
 
-    local card = makeFrame(overlay, "Card",
-        UDim2.new(0.5, -160, 0.5, -140),
-        UDim2.new(0, 320, 0, 280),
-        COLORS.panel, 0)
-    addCorner(card, 16)
+    local timer = rightLabel(UITheme.label(card, "TimerLabel", "", FONTS.header, 24, COLORS.text))
+    timer.Size = UDim2.new(0.3, 0, 0, 30)
+    timer.Position = UDim2.new(0.7, 0, 0, 0)
 
-    local title = makeLabel(card, "Title", "Match Starting",
-        UDim2.new(0, 0, 0.04, 0),
-        UDim2.new(1, 0, 0.18, 0),
-        18, COLORS.subtext, FONTS.header)
-    title.TextXAlignment = Enum.TextXAlignment.Center
+    UITheme.bar(card, "GoalBar", UDim2.new(0, 0, 0, 36), UDim2.new(1, 0, 0, 10), COLORS.amber)
 
-    local countLabel = makeLabel(card, "CountdownLabel", "10",
-        UDim2.new(0, 0, 0.22, 0),
-        UDim2.new(1, 0, 0.5, 0),
-        80, COLORS.accent, FONTS.header)
-    countLabel.TextXAlignment = Enum.TextXAlignment.Center
+    local income = leftLabel(UITheme.label(card, "IncomeLabel", "", FONTS.body, 14, COLORS.subtext))
+    income.Position = UDim2.new(0, 0, 0, 50)
+    income.Size = UDim2.new(0.6, 0, 0, 20)
 
-    local modifierLabel = makeLabel(card, "ModifierLabel", "",
-        UDim2.new(0, 12, 0.74, 0),
-        UDim2.new(1, -24, 0.24, 0),
-        14, COLORS.subtext, FONTS.body)
-    modifierLabel.TextXAlignment = Enum.TextXAlignment.Center
-    modifierLabel.TextWrapped     = true
+    local goal = rightLabel(UITheme.label(card, "GoalLabel", "", FONTS.body, 14, COLORS.subtext))
+    goal.Position = UDim2.new(0.6, 0, 0, 50)
+    goal.Size = UDim2.new(0.4, 0, 0, 20)
+end
+
+-- Overdrive: repeatable +income purchase, under the money card.
+-- OverdriveController fills in the level and price.
+local function buildOverdriveButton(stack)
+    local button = UITheme.button(stack, "OverdriveButton", "", "disabled", UDim2.new(1, 0, 0, 48))
+    button.LayoutOrder = 2
+
+    local title = UITheme.label(button, "TitleLabel", "OVERDRIVE", FONTS.header, 18)
+    title.Position = UDim2.new(0, 0, 0, 3)
+    title.Size = UDim2.new(1, 0, 0, 22)
+    local detail = UITheme.label(button, "DetailLabel", "", FONTS.body, 13)
+    detail.Position = UDim2.new(0, 0, 0, 25)
+    detail.Size = UDim2.new(1, 0, 0, 18)
+end
+
+-- Mid-match event messages, under Overdrive so it never covers money.
+-- Hidden (Visible = false) when no event is running.
+local function buildEventBanner(stack)
+    local card = UITheme.panel(stack, "EventBanner", UDim2.new(), UDim2.new(1, 0, 0, 0))
+    card.LayoutOrder = 3
+    card.AutomaticSize = Enum.AutomaticSize.Y
+    card.Visible = false
+    UITheme.padding(card, 10)
+    UITheme.list(card, Enum.FillDirection.Vertical, 2)
+
+    local title = UITheme.label(card, "Title", "", FONTS.header, 22, COLORS.danger)
+    title.LayoutOrder = 1
+    local subtitle = UITheme.label(card, "Subtitle", "", FONTS.body, 14, COLORS.text)
+    subtitle.LayoutOrder = 2
+    subtitle.TextWrapped = true
+    subtitle.AutomaticSize = Enum.AutomaticSize.Y
+    subtitle.Size = UDim2.new(1, 0, 0, 18)
+end
+
+local function buildLeaderboard(gui)
+    local frame = UITheme.panel(gui, "Leaderboard", UDim2.new(1, -MARGIN, 0, 8), UDim2.new(0, LEADERBOARD_WIDTH, 0, 0))
+    frame.AnchorPoint = Vector2.new(1, 0)
+    frame.AutomaticSize = Enum.AutomaticSize.Y
+    UITheme.padding(frame, 10)
+    UITheme.list(frame, Enum.FillDirection.Vertical, 3)
+    hudScale(frame)
+
+    local title = leftLabel(UITheme.label(frame, "Title", "STANDINGS", FONTS.header, 18, COLORS.amber))
+    title.LayoutOrder = 0
+
+    -- template row cloned by UIService for each participant
+    local row = UITheme.group(frame, "EntryTemplate", UDim2.new(), UDim2.new(1, 0, 0, 22))
+    row.BackgroundColor3 = COLORS.teslaDark
+    row.Visible = false
+    UITheme.corner(row, 4)
+    local rank = leftLabel(UITheme.label(row, "Rank", "1", FONTS.header, 16, COLORS.subtext))
+    rank.Size = UDim2.new(0, 22, 1, 0)
+    local name = leftLabel(UITheme.label(row, "NameLabel", "", FONTS.body, 14, COLORS.text))
+    name.Position = UDim2.new(0, 24, 0, 0)
+    name.Size = UDim2.new(1, -100, 1, 0)
+    name.TextTruncate = Enum.TextTruncate.AtEnd
+    local money = rightLabel(UITheme.label(row, "Money", "", FONTS.number, 14, COLORS.amber))
+    money.Position = UDim2.new(1, -76, 0, 0)
+    money.Size = UDim2.new(0, 72, 1, 0)
+end
+
+local function buildHUD()
+    local gui = UITheme.screenGui(playerGui, "HUD", LAYER.hud, false)
+
+    local stack = UITheme.group(gui, "TopCenter", UDim2.new(0.5, 0, 0, 8), UDim2.new(0, TOP_WIDTH, 0, 0))
+    stack.AnchorPoint = Vector2.new(0.5, 0)
+    stack.AutomaticSize = Enum.AutomaticSize.Y
+    UITheme.list(stack, Enum.FillDirection.Vertical, 6)
+    hudScale(stack)
+
+    buildMoneyCard(stack)
+    buildOverdriveButton(stack)
+    buildEventBanner(stack)
+    buildLeaderboard(gui)
 end
 
 -- ─────────────────────────────────────────
--- WIN SCREEN
+-- MACHINE PANEL (popup window)
+-- Shown when the player opens a built machine: its type and upgrade paths.
+-- ─────────────────────────────────────────
+
+local function buildMachinePanel()
+    local window = UITheme.window(playerGui, "MachinePanel", "MACHINE", 380, 330)
+    local body = window.body
+    UITheme.list(body, Enum.FillDirection.Vertical, 8)
+
+    local machineType = leftLabel(UITheme.label(body, "MachineTypeLabel", "", FONTS.header, 22, COLORS.text))
+    machineType.LayoutOrder = 1
+
+    local upgradeTitle = leftLabel(UITheme.label(body, "UpgradeTitle", "CHOOSE AN UPGRADE PATH", FONTS.header, 15, COLORS.subtext))
+    upgradeTitle.LayoutOrder = 2
+
+    for i, branch in ipairs({ "A", "B" }) do
+        local button = UITheme.button(body, "UpgradeBranch" .. branch, "", "primary", UDim2.new(1, 0, 0, 76))
+        button.LayoutOrder = 2 + i
+        button.TextWrapped = true
+        button.TextSize = 16
+        button.Font = FONTS.body
+    end
+
+    local status = UITheme.label(body, "UpgradeStatusLabel", "", FONTS.header, 18, COLORS.success)
+    status.LayoutOrder = 5
+    status.Visible = false
+end
+
+-- ─────────────────────────────────────────
+-- END-OF-MATCH SCREEN
+-- Winner and standings on the left; ProgressionController fills the XP
+-- column (XPSlot) on the right, so both live in one card.
 -- ─────────────────────────────────────────
 
 local function buildWinScreen()
-    local gui = makeScreenGui("WinScreen", false)
+    local gui = UITheme.screenGui(playerGui, "WinScreen", LAYER.ending, false)
+    gui.IgnoreGuiInset = true
 
-    local overlay = makeFrame(gui, "Overlay",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 1, 0),
-        COLORS.background, 0.3)
+    local overlay = UITheme.group(gui, "Overlay", UDim2.new(), UDim2.new(1, 0, 1, 0))
+    overlay.BackgroundColor3 = COLORS.overlay
+    overlay.BackgroundTransparency = 0.4
 
-    local card = makeFrame(overlay, "Card",
-        UDim2.new(0.5, -200, 0, 20),
-        UDim2.new(0, 400, 0, 420),
-        COLORS.panel, 0)
-    addCorner(card, 16)
-    addPadding(card, 28)
+    local width, height = 760, 420
+    local card = UITheme.panel(overlay, "Card", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0, width, 0, height))
+    card.AnchorPoint = Vector2.new(0.5, 0.5)
+    card.BackgroundTransparency = 0.03
+    UITheme.padding(card, 18)
+    UITheme.autoScale(card, width + 32, height + 100)
 
-    local winLabel = makeLabel(card, "WinLabel", "",
-        UDim2.new(0, 0, 0.05, 0),
-        UDim2.new(1, 0, 0.18, 0),
-        20, COLORS.text, FONTS.header)
-    winLabel.TextXAlignment = Enum.TextXAlignment.Center
-    winLabel.TextWrapped    = true
+    local winLabel = UITheme.label(card, "WinLabel", "", FONTS.header, 34, COLORS.amber)
+    winLabel.Size = UDim2.new(1, 0, 0, 40)
+    winLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    local subLabel = UITheme.label(card, "WinDetail", "", FONTS.body, 16, COLORS.subtext)
+    subLabel.Position = UDim2.new(0, 0, 0, 40)
+    subLabel.Size = UDim2.new(1, 0, 0, 22)
 
-    local standingsList = Instance.new("Frame")
-    standingsList.Name                   = "StandingsList"
-    standingsList.BackgroundTransparency = 1
-    standingsList.Position                = UDim2.new(0, 0, 0.26, 0)
-    standingsList.Size                     = UDim2.new(1, 0, 0.58, 0)
-    standingsList.Parent                   = card
-
-    local listLayout = Instance.new("UIListLayout")
-    listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    listLayout.Padding    = UDim.new(0, 4)
-    listLayout.Parent     = standingsList
-
+    -- left column: standings
+    local standings = UITheme.group(card, "StandingsList", UDim2.new(0, 0, 0, 78), UDim2.new(0.48, 0, 1, -110))
+    UITheme.list(standings, Enum.FillDirection.Vertical, 3)
+    local header = leftLabel(UITheme.label(standings, "Header", "FINAL STANDINGS", FONTS.header, 18, COLORS.tesla))
+    header.LayoutOrder = 0
     for i = 1, 8 do
-        local row = Instance.new("TextLabel")
-        row.Name                    = "Row" .. i
-        row.Size                      = UDim2.new(1, 0, 0, 22)
-        row.BackgroundTransparency   = 1
-        row.Font                       = FONTS.body
-        row.TextSize                    = 14
-        row.TextColor3                   = COLORS.text
-        row.TextXAlignment                = Enum.TextXAlignment.Left
-        row.Text                           = ""
-        row.Visible                         = false
-        row.LayoutOrder                      = i
-        row.Parent                            = standingsList
+        local row = leftLabel(UITheme.label(standings, "Row" .. i, "", FONTS.body, 16, COLORS.text))
+        row.LayoutOrder = i
+        row.Size = UDim2.new(1, 0, 0, 24)
+        row.Visible = false
+        row.TextTruncate = Enum.TextTruncate.AtEnd
     end
 
-    local sub = makeLabel(card, "SubLabel", "Next match starting soon...",
-        UDim2.new(0, 0, 0.88, 0),
-        UDim2.new(1, 0, 0.1, 0),
-        14, COLORS.subtext, FONTS.body)
-    sub.TextXAlignment = Enum.TextXAlignment.Center
-end
+    -- divider between the columns
+    local divider = UITheme.group(card, "Divider", UDim2.new(0.5, -1, 0, 82), UDim2.new(0, 2, 1, -118))
+    divider.BackgroundTransparency = 0
+    divider.BackgroundColor3 = COLORS.panelLight
 
-local function buildEventBanner()
-    local gui = makeScreenGui("EventBanner", false)
-    gui.IgnoreGuiInset = false
+    -- right column: filled by ProgressionController
+    UITheme.group(card, "XPSlot", UDim2.new(0.52, 0, 0, 78), UDim2.new(0.48, 0, 1, -110))
 
-    local card = makeFrame(gui, "Card",
-        UDim2.new(0.5, -220, 0, 16),
-        UDim2.new(0, 440, 0, 70),
-        Color3.fromRGB(120, 40, 40), 0)
-    addCorner(card, 16)
-    addPadding(card, 12)
-
-    local title = makeLabel(card, "Title", "",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0.5, 0),
-        18, COLORS.text, FONTS.header)
-    title.TextXAlignment = Enum.TextXAlignment.Center
-
-    local subtitle = makeLabel(card, "Subtitle", "",
-        UDim2.new(0, 0, 0.5, 0),
-        UDim2.new(1, 0, 0.5, 0),
-        13, COLORS.subtext, FONTS.body)
-    subtitle.TextXAlignment = Enum.TextXAlignment.Center
-end
-
-
--- ─────────────────────────────────────────
--- HUD COMPONENTS
--- ─────────────────────────────────────────
-
-local function buildMoneyDisplay(hud)
-    local moneyFrame = makeFrame(hud, "MoneyDisplay",
-        UDim2.new(0.5, -100, 0, 20),
-        UDim2.new(0, 200, 0, 72),
-        COLORS.panel, 0)
-    addCorner(moneyFrame, 10)
-    addPadding(moneyFrame, 10)
-
-    makeLabel(moneyFrame, "MoneyLabel", "$0",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0.55, 0),
-        26, COLORS.accent, FONTS.header)
-
-    makeLabel(moneyFrame, "IncomeLabel", "$0 per tick",
-        UDim2.new(0, 0, 0.55, 0),
-        UDim2.new(1, 0, 0.4, 0),
-        13, COLORS.subtext, FONTS.body)
-end
-
--- Overdrive: repeatable +income purchase, right under the money display.
--- OverdriveController fills in the level and price.
-local function buildOverdriveButton(hud)
-    local button = makeButton(hud, "OverdriveButton", "",
-        UDim2.new(0.5, -100, 0, 98),
-        UDim2.new(0, 200, 0, 46),
-        COLORS.buttonBranch)
-
-    local stroke     = Instance.new("UIStroke")
-    stroke.Name      = "Stroke"
-    stroke.Color     = COLORS.gold
-    stroke.Thickness = 2
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke.Parent    = button
-
-    local title = makeLabel(button, "TitleLabel", "OVERDRIVE  Lv 0",
-        UDim2.new(0, 0, 0, 4),
-        UDim2.new(1, 0, 0, 20),
-        15, COLORS.text, FONTS.header)
-    title.TextXAlignment = Enum.TextXAlignment.Center
-
-    local detail = makeLabel(button, "DetailLabel", "",
-        UDim2.new(0, 0, 0, 24),
-        UDim2.new(1, 0, 0, 18),
-        12, COLORS.text, FONTS.body)
-    detail.TextXAlignment = Enum.TextXAlignment.Center
-end
-
-local function buildLeaderboard(hud)
-    local frame = makeFrame(hud, "Leaderboard",
-        UDim2.new(1, -216, 0, 12),
-        UDim2.new(0, 200, 0, 0),
-        COLORS.panel, 0)
-    frame.AutomaticSize = Enum.AutomaticSize.Y
-    addCorner(frame, 10)
-    addPadding(frame, 10)
-    addListLayout(frame, Enum.FillDirection.Vertical, 4)
-
-    local title = makeLabel(frame, "Title", "LEADERBOARD",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 20),
-        12, COLORS.subtext, FONTS.header)
-    title.TextXAlignment = Enum.TextXAlignment.Center
-
-    -- Template entry cloned by UIService for each player
-    local template = makeLabel(frame, "EntryTemplate", "1. Player  $0",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 22),
-        13, COLORS.text, FONTS.mono)
-    template.Visible = false
-end
-
--- StatsPanel: shown when player presses E on a built machine
--- Contains machine type label, upgrade branch buttons, status label
--- ShopPanel has been removed — buying now happens through world ProximityPrompts
-local function buildStatsPanel(hud)
-    local panel = makeFrame(hud, "StatsPanel",
-        UDim2.new(0.5, -180, 0.5, -220),
-        UDim2.new(0, 360, 0, 440),
-        COLORS.panel, 0)
-    panel.Visible = false
-    addCorner(panel, 14)
-    addPadding(panel, 16)
-    addListLayout(panel, Enum.FillDirection.Vertical, 10)
-
-    makeLabel(panel, "Title", "⚙️  Machine Info",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 32),
-        18, COLORS.text, FONTS.header)
-
-    -- Shows the machine type name, populated by UIService.showStatsPanel()
-    makeLabel(panel, "MachineTypeLabel", "",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 24),
-        15, COLORS.subtext, FONTS.body)
-
-    makeLabel(panel, "UpgradeTitle", "Choose Upgrade Path",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 22),
-        13, COLORS.subtext, FONTS.header)
-
-    -- Branch A button — text populated by UIService from UpgradeConfig
-    local btnA = makeButton(panel, "UpgradeBranchA", "Branch A",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 70),
-        COLORS.buttonBranch)
-    btnA.TextWrapped = true
-
-    -- Branch B button — text populated by UIService from UpgradeConfig
-    local btnB = makeButton(panel, "UpgradeBranchB", "Branch B",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 70),
-        COLORS.buttonBranch)
-    btnB.TextWrapped = true
-
-    -- Shown instead of branch buttons when machine is already upgraded
-    local statusLabel = makeLabel(panel, "UpgradeStatusLabel", "",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 28),
-        14, COLORS.accent, FONTS.body)
-    statusLabel.Visible         = false
-    statusLabel.TextXAlignment  = Enum.TextXAlignment.Center
-
-    makeButton(panel, "CloseStats", "✕  Close",
-        UDim2.new(0, 0, 0, 0),
-        UDim2.new(1, 0, 0, 40),
-        COLORS.danger)
+    local footer = UITheme.label(card, "Footer", "Back to the lobby in a moment...", FONTS.body, 14, COLORS.subtext)
+    footer.AnchorPoint = Vector2.new(0, 1)
+    footer.Position = UDim2.new(0, 0, 1, 0)
+    footer.Size = UDim2.new(1, 0, 0, 20)
 end
 
 -- ─────────────────────────────────────────
--- DAILY REWARD POPUP
+-- NOTIFICATIONS (bottom center)
+-- ─────────────────────────────────────────
+
+local function buildNoticeToast()
+    local gui = UITheme.screenGui(playerGui, "NoticeToast", LAYER.toast, false)
+
+    local card = UITheme.panel(gui, "Card", UDim2.new(0.5, 0, 1, -16), UDim2.new(0, 440, 0, 0))
+    card.AnchorPoint = Vector2.new(0.5, 1)
+    card.AutomaticSize = Enum.AutomaticSize.Y
+    card.BackgroundTransparency = 0.05
+    UITheme.padding(card, 12)
+    hudScale(card)
+
+    local label = UITheme.label(card, "Label", "", FONTS.header, 19, COLORS.text)
+    label.TextWrapped = true
+    label.AutomaticSize = Enum.AutomaticSize.Y
+end
+
+-- ─────────────────────────────────────────
+-- DAILY REWARD (popup window)
 -- Layout only. DailyRewardController fills in the state and handles input.
--- Sized in Scale with a max size, so it fits phones and desktops alike.
 -- ─────────────────────────────────────────
 
 local function buildDailyRewardPopup()
-    local gui = makeScreenGui("DailyRewardPopup", false)
-    gui.DisplayOrder = 10   -- above the HUD and lobby screens
+    local window = UITheme.window(playerGui, "DailyRewardPopup", "DAILY REWARD", 640, 330)
+    local body = window.body
 
-    local overlay = makeFrame(gui, "Overlay", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), COLORS.transparent, 0.45)
-
-    local card = makeFrame(overlay, "Card", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.92, 0, 0, 330), COLORS.background)
-    card.AnchorPoint = Vector2.new(0.5, 0.5)
-    addCorner(card, 16)
-    local sizeLimit = Instance.new("UISizeConstraint")
-    sizeLimit.MaxSize = Vector2.new(640, 330)
-    sizeLimit.Parent = card
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = COLORS.gold
-    stroke.Thickness = 2
-    stroke.Parent = card
-    -- the controller tweens this for the pop-in animation
-    local scale = Instance.new("UIScale")
-    scale.Name = "PopScale"
-    scale.Parent = card
-
-    local title = makeLabel(card, "Title", "DAILY REWARD", UDim2.new(0, 0, 0, 14), UDim2.new(1, 0, 0, 36), 28, COLORS.gold, FONTS.header)
-    title.TextXAlignment = Enum.TextXAlignment.Center
-    local streak = makeLabel(card, "StreakLabel", "", UDim2.new(0, 16, 0, 52), UDim2.new(1, -32, 0, 24), 16, COLORS.subtext, FONTS.body)
-    streak.TextXAlignment = Enum.TextXAlignment.Center
+    local streak = leftLabel(UITheme.label(body, "StreakLabel", "", FONTS.body, 16, COLORS.subtext))
+    streak.Size = UDim2.new(1, 0, 0, 22)
 
     -- seven day tiles in a row; each is 1/7 wide minus its share of the gaps
-    local days = makeFrame(card, "Days", UDim2.new(0, 16, 0, 90), UDim2.new(1, -32, 0, 124), COLORS.transparent, 1)
-    addListLayout(days, Enum.FillDirection.Horizontal, 7)
+    local days = UITheme.group(body, "Days", UDim2.new(0, 0, 0, 32), UDim2.new(1, 0, 0, 128))
+    UITheme.list(days, Enum.FillDirection.Horizontal, 7)
     for i, reward in ipairs(DailyRewardConfig.REWARDS) do
-        local tile = makeFrame(days, "Day" .. i, UDim2.new(0, 0, 0, 0), UDim2.new(1 / 7, -6, 1, 0), COLORS.panel)
+        local tile = UITheme.group(days, "Day" .. i, UDim2.new(), UDim2.new(1 / 7, -6, 1, 0))
         tile.LayoutOrder = i
-        addCorner(tile, 10)
-        local tileStroke = Instance.new("UIStroke")
-        tileStroke.Name = "Highlight"
-        tileStroke.Color = COLORS.gold
-        tileStroke.Thickness = 2
-        tileStroke.Enabled = false
-        tileStroke.Parent = tile
+        tile.BackgroundTransparency = 0
+        tile.BackgroundColor3 = COLORS.panelLight
+        UITheme.corner(tile, 8)
+        -- one stroke per tile: the controller recolors it to mark today
+        local highlight = UITheme.stroke(tile, COLORS.edge, 1)
+        highlight.Name = "Highlight"
 
-        local dayLabel = makeLabel(tile, "DayLabel", "DAY " .. i, UDim2.new(0, 0, 0, 6), UDim2.new(1, 0, 0, 18), 13, COLORS.subtext, FONTS.header)
-        dayLabel.TextXAlignment = Enum.TextXAlignment.Center
+        local dayLabel = UITheme.label(tile, "DayLabel", "DAY " .. i, FONTS.header, 15, COLORS.subtext)
+        dayLabel.Position = UDim2.new(0, 0, 0, 6)
+        dayLabel.Size = UDim2.new(1, 0, 0, 18)
 
         local text = reward.scrap .. "\n" .. DailyRewardConfig.CURRENCY_NAME
         if reward.item and ItemConfig[reward.item] then
             text = text .. "\n+" .. (reward.itemAmount or 1) .. " " .. ItemConfig[reward.item].name
         end
-        local rewardLabel = makeLabel(tile, "RewardLabel", text, UDim2.new(0, 4, 0, 26), UDim2.new(1, -8, 1, -52), 16, COLORS.text, FONTS.header)
-        rewardLabel.TextXAlignment = Enum.TextXAlignment.Center
+        local rewardLabel = UITheme.label(tile, "RewardLabel", text, FONTS.header, 18, COLORS.text)
+        rewardLabel.Position = UDim2.new(0, 4, 0, 28)
+        rewardLabel.Size = UDim2.new(1, -8, 1, -54)
         rewardLabel.TextScaled = true
         rewardLabel.TextWrapped = true
+        local sizeCap = Instance.new("UITextSizeConstraint")   -- TextScaled, but never huge
+        sizeCap.MaxTextSize = 20
+        sizeCap.Parent = rewardLabel
 
-        local stateLabel = makeLabel(tile, "StateLabel", "", UDim2.new(0, 0, 1, -22), UDim2.new(1, 0, 0, 18), 11, COLORS.accent, FONTS.header)
-        stateLabel.TextXAlignment = Enum.TextXAlignment.Center
+        local stateLabel = UITheme.label(tile, "StateLabel", "", FONTS.header, 13, COLORS.success)
+        stateLabel.Position = UDim2.new(0, 0, 1, -22)
+        stateLabel.Size = UDim2.new(1, 0, 0, 18)
     end
 
-    local balance = makeLabel(card, "BalanceLabel", "", UDim2.new(0, 16, 0, 222), UDim2.new(1, -32, 0, 22), 15, COLORS.subtext, FONTS.body)
-    balance.TextXAlignment = Enum.TextXAlignment.Center
+    local balance = UITheme.label(body, "BalanceLabel", "", FONTS.body, 15, COLORS.subtext)
+    balance.Position = UDim2.new(0, 0, 0, 168)
+    balance.Size = UDim2.new(1, 0, 0, 20)
 
-    local claim = makeButton(card, "ClaimButton", "CLAIM", UDim2.new(0.5, -110, 1, -66), UDim2.new(0, 220, 0, 48), COLORS.accentDark)
-    claim.TextSize = 20
-
-    makeButton(card, "CloseButton", "X", UDim2.new(1, -46, 0, 10), UDim2.new(0, 36, 0, 36), COLORS.panel)
+    local claim = UITheme.button(body, "ClaimButton", "CLAIM", "primary", UDim2.new(0, 260, 0, 48))
+    claim.AnchorPoint = Vector2.new(0.5, 1)
+    claim.Position = UDim2.new(0.5, 0, 1, 0)
+    claim.TextSize = 22
 end
 
 -- ─────────────────────────────────────────
--- STATUE SHOP
--- Opened from the lobby StatueVendor. One card per statue for sale, each
--- with a 3D preview (a ViewportFrame renders models placed inside it with
--- its own camera, separate from the world).
--- StatueController fills in the per-player parts (balance, buttons).
+-- STATUE SHOP (popup window)
+-- One card per statue for sale, each with a 3D preview (a ViewportFrame
+-- renders models placed inside it with its own camera, separate from
+-- the world). StatueController fills in balance and buttons.
 -- ─────────────────────────────────────────
 
 local function buildStatuePreview(card, def)
     local viewport = Instance.new("ViewportFrame")
-    viewport.Name                   = "Preview"
-    viewport.Position               = UDim2.new(0, 8, 0, 8)
-    viewport.Size                   = UDim2.new(1, -16, 0, 112)
-    viewport.BackgroundColor3       = COLORS.background
-    viewport.Ambient                = Color3.fromRGB(150, 150, 160)
-    viewport.LightColor             = Color3.fromRGB(255, 240, 220)
-    viewport.LightDirection         = Vector3.new(-1, -1, 1)
-    viewport.Parent                 = card
-    addCorner(viewport, 8)
+    viewport.Name             = "Preview"
+    viewport.Position         = UDim2.new(0, 8, 0, 8)
+    viewport.Size             = UDim2.new(1, -16, 0, 112)
+    viewport.BackgroundColor3 = COLORS.track
+    viewport.Ambient          = Color3.fromRGB(150, 150, 160)
+    viewport.LightColor       = Color3.fromRGB(255, 240, 220)
+    viewport.LightDirection   = Vector3.new(-1, -1, 1)
+    viewport.Parent           = card
+    UITheme.corner(viewport, 6)
 
     local model = StatueModel.create(def)
     model.Parent = viewport
@@ -540,52 +363,35 @@ local function buildStatuePreview(card, def)
 end
 
 local function buildStatueShop()
-    local gui = makeScreenGui("StatueShop", false)
-    gui.DisplayOrder = 10
+    local window = UITheme.window(playerGui, "StatueShop", "STATUES", 780, 520)
+    local body = window.body
 
-    local overlay = makeFrame(gui, "Overlay", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), COLORS.transparent, 0.45)
-
-    local card = makeFrame(overlay, "Card", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.94, 0, 0.86, 0), COLORS.background)
-    card.AnchorPoint = Vector2.new(0.5, 0.5)
-    addCorner(card, 16)
-    local sizeLimit = Instance.new("UISizeConstraint")
-    sizeLimit.MaxSize = Vector2.new(780, 540)
-    sizeLimit.Parent = card
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = COLORS.gold
-    stroke.Thickness = 2
-    stroke.Parent = card
-    local scale = Instance.new("UIScale")
-    scale.Name = "PopScale"
-    scale.Parent = card
-
-    local title = makeLabel(card, "Title", "STATUES", UDim2.new(0, 0, 0, 12), UDim2.new(1, 0, 0, 34), 28, COLORS.gold, FONTS.header)
-    title.TextXAlignment = Enum.TextXAlignment.Center
-    local subtitle = makeLabel(card, "Subtitle", "One statue stands on your plot each match. It awakens a minute in.",
-        UDim2.new(0, 16, 0, 46), UDim2.new(1, -32, 0, 20), 14, COLORS.subtext, FONTS.body)
-    subtitle.TextXAlignment = Enum.TextXAlignment.Center
-    local balance = makeLabel(card, "BalanceLabel", "", UDim2.new(0, 16, 0, 68), UDim2.new(1, -32, 0, 22), 16, COLORS.text, FONTS.header)
-    balance.TextXAlignment = Enum.TextXAlignment.Center
-
-    makeButton(card, "CloseButton", "X", UDim2.new(1, -46, 0, 10), UDim2.new(0, 36, 0, 36), COLORS.panel)
+    local subtitle = leftLabel(UITheme.label(body, "Subtitle",
+        "One statue stands on your plot each match. It awakens a minute in.", FONTS.body, 15, COLORS.subtext))
+    subtitle.Size = UDim2.new(0.68, 0, 0, 20)
+    subtitle.TextTruncate = Enum.TextTruncate.AtEnd
+    local balance = rightLabel(UITheme.label(body, "BalanceLabel", "", FONTS.header, 18, COLORS.amber))
+    balance.Position = UDim2.new(0.68, 0, 0, 0)
+    balance.Size = UDim2.new(0.32, 0, 0, 20)
 
     local grid = Instance.new("ScrollingFrame")
     grid.Name                   = "Grid"
-    grid.Position               = UDim2.new(0, 16, 0, 100)
-    grid.Size                   = UDim2.new(1, -32, 1, -116)
+    grid.Position               = UDim2.new(0, 0, 0, 30)
+    grid.Size                   = UDim2.new(1, 0, 1, -30)
     grid.BackgroundTransparency = 1
     grid.BorderSizePixel        = 0
     grid.ScrollBarThickness     = 6
+    grid.ScrollBarImageColor3   = COLORS.edge
     grid.CanvasSize             = UDim2.new(0, 0, 0, 0)
     grid.AutomaticCanvasSize    = Enum.AutomaticSize.Y
-    grid.Parent                 = card
+    grid.Parent                 = body
     local layout = Instance.new("UIGridLayout")
-    layout.CellSize             = UDim2.new(0, 168, 0, 262)
-    layout.CellPadding          = UDim2.new(0, 10, 0, 10)
-    layout.HorizontalAlignment  = Enum.HorizontalAlignment.Center
-    layout.SortOrder            = Enum.SortOrder.LayoutOrder
-    layout.Parent               = grid
-    addPadding(grid, 4)
+    layout.CellSize            = UDim2.new(0, 170, 0, 262)
+    layout.CellPadding         = UDim2.new(0, 10, 0, 10)
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    layout.SortOrder           = Enum.SortOrder.LayoutOrder
+    layout.Parent              = grid
+    UITheme.padding(grid, 4)
 
     local order = 0
     for _, def in ipairs(StatueConfig.STATUES) do
@@ -593,65 +399,50 @@ local function buildStatueShop()
         order += 1
         local style = StatueModel.getStyle(def)
 
-        local item = makeFrame(grid, "Card_" .. def.id, UDim2.new(0, 0, 0, 0), UDim2.new(0, 0, 0, 0), COLORS.panel)
+        local item = UITheme.group(grid, "Card_" .. def.id, UDim2.new(), UDim2.new())
         item.LayoutOrder = order
-        addCorner(item, 10)
-        local itemStroke = Instance.new("UIStroke")
-        itemStroke.Name = "RarityStroke"
-        itemStroke.Color = style.color
-        itemStroke.Thickness = 2
-        itemStroke.Parent = item
+        item.BackgroundTransparency = 0
+        item.BackgroundColor3 = COLORS.panelLight
+        UITheme.corner(item, 8)
+        local rarityStroke = UITheme.stroke(item, style.color, 2)
+        rarityStroke.Name = "RarityStroke"
 
         buildStatuePreview(item, def)
 
-        local name = makeLabel(item, "NameLabel", def.name, UDim2.new(0, 8, 0, 124), UDim2.new(1, -16, 0, 20), 15, COLORS.text, FONTS.header)
-        name.TextXAlignment = Enum.TextXAlignment.Center
-        name.TextScaled = true
-        local rarity = makeLabel(item, "RarityLabel", string.upper(def.rarity), UDim2.new(0, 8, 0, 144), UDim2.new(1, -16, 0, 16), 12, style.color, FONTS.header)
-        rarity.TextXAlignment = Enum.TextXAlignment.Center
-        local bonus = makeLabel(item, "BonusLabel", def.description, UDim2.new(0, 8, 0, 162), UDim2.new(1, -16, 0, 44), 13, COLORS.subtext, FONTS.body)
-        bonus.TextXAlignment = Enum.TextXAlignment.Center
+        local name = UITheme.label(item, "NameLabel", def.name, FONTS.header, 18, COLORS.text)
+        name.Position = UDim2.new(0, 8, 0, 124)
+        name.Size = UDim2.new(1, -16, 0, 20)
+        name.TextTruncate = Enum.TextTruncate.AtEnd
+        local rarity = UITheme.label(item, "RarityLabel", string.upper(def.rarity), FONTS.header, 13, style.color)
+        rarity.Position = UDim2.new(0, 8, 0, 144)
+        rarity.Size = UDim2.new(1, -16, 0, 16)
+        local bonus = UITheme.label(item, "BonusLabel", def.description, FONTS.body, 13, COLORS.subtext)
+        bonus.Position = UDim2.new(0, 8, 0, 162)
+        bonus.Size = UDim2.new(1, -16, 0, 46)
         bonus.TextYAlignment = Enum.TextYAlignment.Top
         bonus.TextWrapped = true
 
-        local button = makeButton(item, "ActionButton", "", UDim2.new(0, 8, 1, -46), UDim2.new(1, -16, 0, 38), COLORS.accentDark)
-        button.TextSize = 15
+        local button = UITheme.button(item, "ActionButton", "", "primary", UDim2.new(1, -16, 0, 38))
+        button.Position = UDim2.new(0, 8, 1, -46)
+        button.TextSize = 16
     end
-end
-
--- ─────────────────────────────────────────
--- HUD ROOT
--- ─────────────────────────────────────────
-
-local function buildHUD()
-    local gui = makeScreenGui("HUD", false)
-    gui.IgnoreGuiInset = true 
-
-    buildMoneyDisplay(gui)
-    buildOverdriveButton(gui)
-    buildLeaderboard(gui)
-    buildStatsPanel(gui)
-    -- ShopPanel intentionally omitted:
-    -- machine purchases happen through world ProximityPrompts on pads
 end
 
 -- ─────────────────────────────────────────
 -- PUBLIC API
 -- ─────────────────────────────────────────
 
--- Builds the entire UI tree
--- Must be called from Main.client.lua before UIService.init()
--- UIService.collectUIReferences() will fail if called before this
+-- Builds every screen. Must run before UIService.init(), which looks the
+-- pieces up by name.
 function UIBuilder.build()
-    buildWaitingScreen()
-    buildCountdownScreen()
-    buildWinScreen()
+    buildLobbyStatus()
     buildHUD()
-    buildEventBanner()
+    buildMachinePanel()
+    buildWinScreen()
     buildNoticeToast()
     buildDailyRewardPopup()
     buildStatueShop()
-    print("UIBuilder: all UI elements created")
 end
+
 
 return UIBuilder

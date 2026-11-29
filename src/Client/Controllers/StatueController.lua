@@ -7,27 +7,19 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players           = game:GetService("Players")
-local TweenService      = game:GetService("TweenService")
 
-local StatueConfig = require(ReplicatedStorage.Shared.Config.StatueConfig)
-local StatueModel  = require(ReplicatedStorage.Shared.Util.StatueModel)
-local GameState    = require(ReplicatedStorage.Shared.State.GameState)
-local StatueEvent  = ReplicatedStorage.Shared.RemoteEvents.StatueEvent
-local MatchEvent   = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
+local StatueConfig  = require(ReplicatedStorage.Shared.Config.StatueConfig)
+local StatueModel   = require(ReplicatedStorage.Shared.Util.StatueModel)
+local StatueEvent   = ReplicatedStorage.Shared.RemoteEvents.StatueEvent
+local UITheme       = require(script.Parent.Parent.UITheme)
+local ScreenManager = require(script.Parent.Parent.Services.ScreenManager)
 
 local StatueController = {}
 
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local COLORS = {
-    buy       = Color3.fromRGB(46, 150, 80),
-    equip     = Color3.fromRGB(60, 120, 200),
-    equipped  = Color3.fromRGB(150, 110, 40),
-    equippedOutline = Color3.fromRGB(255, 206, 90),
-    disabled  = Color3.fromRGB(70, 70, 80),
-    card      = Color3.fromRGB(45, 45, 60),
-    cardDim   = Color3.fromRGB(34, 34, 44),
-}
+local WINDOW = "StatueShop"
+local COLORS = UITheme.COLORS
 
 local ui = {}
 local lastState = nil
@@ -47,22 +39,23 @@ local function renderCard(def, state)
 
     -- dim cards the player cannot buy yet, so goals stand out
     local dim = not owned and not canAfford
-    card.BackgroundColor3           = dim and COLORS.cardDim or COLORS.card
+    card.BackgroundTransparency     = dim and 0.5 or 0
     card.Preview.ImageTransparency  = dim and 0.5 or 0
     card.RarityStroke.Transparency  = dim and 0.6 or 0
 
-    -- the equipped card gets a thick gold outline; its button removes it
+    -- the equipped card gets a thick amber outline; its button removes it
     card.RarityStroke.Thickness = equipped and 4 or 2
-    card.RarityStroke.Color = equipped and COLORS.equippedOutline or StatueModel.getStyle(def).color
+    card.RarityStroke.Color = equipped and COLORS.amber or StatueModel.getStyle(def).color
     if equipped then
-        button.Text, button.BackgroundColor3 = "UNEQUIP", COLORS.equipped
+        button.Text = "UNEQUIP"
+        UITheme.setButtonStyle(button, "secondary")
     elseif owned then
-        button.Text, button.BackgroundColor3 = "EQUIP", COLORS.equip
+        button.Text = "EQUIP"
+        UITheme.setButtonStyle(button, "tesla")
     else
         button.Text = "BUY  " .. def.cost .. " Scrap"
-        button.BackgroundColor3 = canAfford and COLORS.buy or COLORS.disabled
+        UITheme.setButtonStyle(button, canAfford and "primary" or "disabled")
     end
-    button.AutoButtonColor = owned or canAfford
 end
 
 local function render(state)
@@ -79,15 +72,8 @@ end
 -- OPEN / CLOSE
 -- ─────────────────────────────────────────
 
-local function close()
-    ui.gui.Enabled = false
-end
-
 local function open()
-    if ui.gui.Enabled then return end
-    ui.gui.Enabled = true
-    ui.scale.Scale = 0.85
-    TweenService:Create(ui.scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+    ScreenManager.open(WINDOW)
 end
 
 -- ─────────────────────────────────────────
@@ -118,13 +104,16 @@ end
 -- ─────────────────────────────────────────
 
 function StatueController.init()
-    ui.gui          = playerGui:WaitForChild("StatueShop")
+    ui.gui          = playerGui:WaitForChild(WINDOW)
     local card      = ui.gui:WaitForChild("Overlay"):WaitForChild("Card")
-    ui.scale        = card:WaitForChild("PopScale")
-    ui.grid         = card:WaitForChild("Grid")
-    ui.balanceLabel = card:WaitForChild("BalanceLabel")
+    local body      = card:WaitForChild("Body")
+    ui.grid         = body:WaitForChild("Grid")
+    ui.balanceLabel = body:WaitForChild("BalanceLabel")
 
-    card:WaitForChild("CloseButton").Activated:Connect(close)
+    ScreenManager.register(WINDOW, ui.gui)
+    card:WaitForChild("CloseButton").Activated:Connect(function()
+        ScreenManager.close(WINDOW)
+    end)
 
     for _, def in ipairs(StatueConfig.STATUES) do
         local item = def.purchasable ~= false and ui.grid:FindFirstChild("Card_" .. def.id)
@@ -141,13 +130,7 @@ function StatueController.init()
         render(payload)
         if payload.openShop then open() end
     end)
-
-    -- the shop is a lobby thing; get it out of the way when a match starts
-    MatchEvent.OnClientEvent:Connect(function(payload)
-        if type(payload) == "table" and payload.newState == GameState.PLAYING then
-            close()
-        end
-    end)
+    -- UIService closes every window when a match starts (ScreenManager.closeAll)
 end
 
 return StatueController

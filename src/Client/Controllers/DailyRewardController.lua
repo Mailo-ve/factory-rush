@@ -7,24 +7,19 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players           = game:GetService("Players")
-local TweenService      = game:GetService("TweenService")
 
 local DailyRewardConfig = require(ReplicatedStorage.Shared.Config.DailyRewardConfig)
 local ItemConfig        = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local DailyRewardEvent  = ReplicatedStorage.Shared.RemoteEvents.DailyRewardEvent
+local UITheme           = require(script.Parent.Parent.UITheme)
+local ScreenManager     = require(script.Parent.Parent.Services.ScreenManager)
 
 local DailyRewardController = {}
 
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local COLORS = {
-    tile        = Color3.fromRGB(45, 45, 60),
-    tileClaimed = Color3.fromRGB(34, 52, 40),
-    claim       = Color3.fromRGB(46, 150, 80),
-    disabled    = Color3.fromRGB(70, 70, 80),
-    today       = Color3.fromRGB(255, 206, 90),
-    done        = Color3.fromRGB(100, 220, 130),
-}
+local WINDOW = "DailyRewardPopup"
+local COLORS = UITheme.COLORS
 
 local ui = {}
 local lastStatus   = nil
@@ -67,12 +62,14 @@ local function render(status)
         local isCurrent = i == status.rewardIndex
         local isPast    = i < status.rewardIndex or (isCurrent and not status.canClaim)
 
-        tile.BackgroundColor3 = isPast and COLORS.tileClaimed or COLORS.tile
-        tile.Highlight.Enabled = isCurrent
+        -- past days dim, today gets a bright amber edge
+        tile.BackgroundTransparency = isPast and 0.5 or 0
+        tile.Highlight.Color = isCurrent and COLORS.amber or COLORS.edge
+        tile.Highlight.Thickness = isCurrent and 2.5 or 1
         if isPast then
-            state.Text, state.TextColor3 = "CLAIMED", COLORS.done
+            state.Text, state.TextColor3 = "CLAIMED", COLORS.success
         elseif isCurrent then
-            state.Text, state.TextColor3 = "TODAY", COLORS.today
+            state.Text, state.TextColor3 = "TODAY", COLORS.amber
         else
             state.Text = ""
         end
@@ -80,10 +77,9 @@ local function render(status)
 
     ui.balanceLabel.Text = "You have " .. status.balance .. " " .. DailyRewardConfig.CURRENCY_NAME
 
-    ui.claimButton.Active          = status.canClaim
-    ui.claimButton.AutoButtonColor = status.canClaim
-    ui.claimButton.BackgroundColor3 = status.canClaim and COLORS.claim or COLORS.disabled
-    ui.claimButton.Text            = status.canClaim and "CLAIM" or "COME BACK TOMORROW"
+    ui.claimButton.Active = status.canClaim
+    UITheme.setButtonStyle(ui.claimButton, status.canClaim and "primary" or "disabled")
+    ui.claimButton.Text   = status.canClaim and "CLAIM" or "COME BACK TOMORROW"
     updateStreakText()
 end
 
@@ -91,8 +87,8 @@ end
 -- OPEN / CLOSE
 -- ─────────────────────────────────────────
 
-local function close()
-    ui.gui.Enabled = false
+-- runs however the window closes (its X, another window, a match start)
+local function onClosed()
     if timerThread and coroutine.running() ~= timerThread then
         task.cancel(timerThread)
     end
@@ -100,12 +96,8 @@ local function close()
 end
 
 local function open()
-    if ui.gui.Enabled then return end
-    ui.gui.Enabled = true
-
-    -- pop-in: start slightly small and spring to full size
-    ui.scale.Scale = 0.85
-    TweenService:Create(ui.scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+    if ScreenManager.isOpen(WINDOW) then return end
+    ScreenManager.open(WINDOW)
 
     -- keep the "next reward in" countdown ticking while open
     timerThread = task.spawn(function()
@@ -145,15 +137,18 @@ end
 -- ─────────────────────────────────────────
 
 function DailyRewardController.init()
-    ui.gui          = playerGui:WaitForChild("DailyRewardPopup")
+    ui.gui          = playerGui:WaitForChild(WINDOW)
     local card      = ui.gui:WaitForChild("Overlay"):WaitForChild("Card")
-    ui.scale        = card:WaitForChild("PopScale")
-    ui.days         = card:WaitForChild("Days")
-    ui.streakLabel  = card:WaitForChild("StreakLabel")
-    ui.balanceLabel = card:WaitForChild("BalanceLabel")
-    ui.claimButton  = card:WaitForChild("ClaimButton")
+    local body      = card:WaitForChild("Body")
+    ui.days         = body:WaitForChild("Days")
+    ui.streakLabel  = body:WaitForChild("StreakLabel")
+    ui.balanceLabel = body:WaitForChild("BalanceLabel")
+    ui.claimButton  = body:WaitForChild("ClaimButton")
 
-    card:WaitForChild("CloseButton").Activated:Connect(close)
+    ScreenManager.register(WINDOW, ui.gui, onClosed)
+    card:WaitForChild("CloseButton").Activated:Connect(function()
+        ScreenManager.close(WINDOW)
+    end)
 
     ui.claimButton.Activated:Connect(function()
         if claimPending or not (lastStatus and lastStatus.canClaim) then return end

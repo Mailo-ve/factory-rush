@@ -54,8 +54,9 @@ local function fireLeaderboardUpdate()
 
     for _, data in pairs(playerEconomy) do
         table.insert(entries, {
-            name  = data.player.DisplayName,
-            money = data.money,
+            name   = data.player.DisplayName,
+            money  = data.money,
+            userId = data.player.UserId,   -- lets each client highlight its own row
         })
     end
 

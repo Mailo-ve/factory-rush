@@ -1,7 +1,7 @@
 -- ProgressionController.lua
--- Owns: the client side of XP: the level badge and XP bar (top left),
---       the level road (opened from the badge), the end-of-match XP
---       breakdown, and the level-up popup
+-- Owns: the client side of XP: the level badge (top left), the level road
+--       window (opened from the badge), the XP column of the end screen,
+--       and the level-up popup
 -- Reads: the LocalPlayer's XP attribute (set by ProgressionService) and
 --        ProgressionEvent payloads. Displays only; the server grants XP.
 
@@ -10,9 +10,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 local TweenService      = game:GetService("TweenService")
 
-local Progression = require(ReplicatedStorage.Shared.Util.Progression)
-local GameState   = require(ReplicatedStorage.Shared.State.GameState)
-local UITheme     = require(script.Parent.Parent.UITheme)
+local Progression   = require(ReplicatedStorage.Shared.Util.Progression)
+local GameState     = require(ReplicatedStorage.Shared.State.GameState)
+local UITheme       = require(script.Parent.Parent.UITheme)
+local ScreenManager = require(script.Parent.Parent.Services.ScreenManager)
 
 local ProgressionEvent = ReplicatedStorage.Shared.RemoteEvents:WaitForChild("ProgressionEvent")
 local MatchEvent       = ReplicatedStorage.Shared.RemoteEvents:WaitForChild("MatchEvent")
@@ -20,7 +21,7 @@ local MatchEvent       = ReplicatedStorage.Shared.RemoteEvents:WaitForChild("Mat
 local player    = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local COLORS, FONTS = UITheme.COLORS, UITheme.FONTS
+local COLORS, FONTS, LAYER = UITheme.COLORS, UITheme.FONTS, UITheme.LAYER
 
 -- Display timing and sizes. Cosmetic only, so they live here, not in Config.
 local LINE_DELAY     = 0.3    -- between breakdown lines appearing
@@ -29,6 +30,7 @@ local POPUP_DURATION = 2.6    -- how long each level-up popup stays
 local ROAD_AHEAD     = 25     -- levels shown past the current one
 local ROAD_BEHIND    = 2      -- reached levels still shown, for context
 local CARD_WIDTH     = 120
+local ROAD_WINDOW    = "LevelRoad"
 
 local ProgressionController = {}
 
@@ -39,15 +41,6 @@ local resultsThread = nil
 -- ─────────────────────────────────────────
 -- HELPERS
 -- ─────────────────────────────────────────
-
-local function makeGui(name : string, displayOrder : number) : ScreenGui
-    local gui = Instance.new("ScreenGui")
-    gui.Name = name
-    gui.ResetOnSpawn = false
-    gui.DisplayOrder = displayOrder
-    gui.Parent = playerGui
-    return gui
-end
 
 local function formatXpText(totalXp : number) : (number, string, number)
     local level, into, needed = Progression.fromTotalXp(totalXp)
@@ -78,8 +71,9 @@ end
 -- Top-left badge: level, title, progress, and a teaser for the next
 -- milestone. Clicking it opens the level road.
 local function buildBadge()
-    local gui = makeGui("ProgressionBadge", 5)
-    local panel = UITheme.panel(gui, "Badge", UDim2.new(0, 12, 0, 8), UDim2.new(0, 280, 0, 64))
+    local gui = UITheme.screenGui(playerGui, "ProgressionBadge", LAYER.badge, true)
+    local panel = UITheme.panel(gui, "Badge", UDim2.new(0, UITheme.MARGIN, 0, 8), UDim2.new(0, 280, 0, 64))
+    UITheme.autoScale(panel, UITheme.HUD_DESIGN_WIDTH, UITheme.HUD_DESIGN_HEIGHT)
 
     local levelBox = Instance.new("Frame")
     levelBox.Name = "LevelBox"
@@ -128,42 +122,16 @@ end
 
 -- The level road: a horizontal strip of upcoming levels and their rewards
 local function buildRoad()
-    local gui = makeGui("LevelRoad", 11)
-    gui.Enabled = false
+    local window = UITheme.window(playerGui, ROAD_WINDOW, "LEVEL ROAD", 820, 320)
 
-    local panel = UITheme.panel(gui, "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.92, 0, 0, 300))
-    panel.AnchorPoint = Vector2.new(0.5, 0.5)
-    panel.BackgroundTransparency = 0.04
-    UITheme.padding(panel, 16)
-    local sizeLimit = Instance.new("UISizeConstraint")   -- caps width on big screens
-    sizeLimit.MaxSize = Vector2.new(860, 300)
-    sizeLimit.Parent = panel
-
-    local header = UITheme.label(panel, "Header", "LEVEL ROAD", FONTS.header, 26, COLORS.tesla)
-    header.Size = UDim2.new(1, -40, 0, 30)
-    header.TextXAlignment = Enum.TextXAlignment.Left
-
-    local subtitle = UITheme.label(panel, "Subtitle", "", FONTS.body, 14, COLORS.subtext)
-    subtitle.Position = UDim2.new(0, 0, 0, 32)
-    subtitle.Size = UDim2.new(1, -40, 0, 18)
+    local subtitle = UITheme.label(window.body, "Subtitle", "", FONTS.body, 15, COLORS.subtext)
+    subtitle.Size = UDim2.new(1, 0, 0, 20)
     subtitle.TextXAlignment = Enum.TextXAlignment.Left
-
-    local close = Instance.new("TextButton")
-    close.Name = "Close"
-    close.Text = "X"
-    close.Font = FONTS.header
-    close.TextSize = 20
-    close.TextColor3 = COLORS.text
-    close.BackgroundColor3 = COLORS.panelLight
-    close.Position = UDim2.new(1, -34, 0, 0)
-    close.Size = UDim2.new(0, 34, 0, 34)
-    close.Parent = panel
-    UITheme.corner(close, 6)
 
     local strip = Instance.new("ScrollingFrame")
     strip.Name = "Strip"
-    strip.Position = UDim2.new(0, 0, 0, 62)
-    strip.Size = UDim2.new(1, 0, 1, -62)
+    strip.Position = UDim2.new(0, 0, 0, 30)
+    strip.Size = UDim2.new(1, 0, 1, -30)
     strip.BackgroundTransparency = 1
     strip.BorderSizePixel = 0
     strip.ScrollingDirection = Enum.ScrollingDirection.X
@@ -171,72 +139,70 @@ local function buildRoad()
     strip.CanvasSize = UDim2.new(0, 0, 0, 0)
     strip.ScrollBarThickness = 6
     strip.ScrollBarImageColor3 = COLORS.edge
-    strip.Parent = panel
-    local layout = Instance.new("UIListLayout")
-    layout.FillDirection = Enum.FillDirection.Horizontal
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Padding = UDim.new(0, 10)
-    layout.Parent = strip
+    strip.Parent = window.body
+    UITheme.list(strip, Enum.FillDirection.Horizontal, 10)
 
-    ui.road = { gui = gui, subtitle = subtitle, strip = strip, close = close }
+    ScreenManager.register(ROAD_WINDOW, window.gui)
+    window.close.Activated:Connect(function()
+        ScreenManager.close(ROAD_WINDOW)
+    end)
+
+    ui.road = { gui = window.gui, subtitle = subtitle, strip = strip }
 end
 
--- End-of-match card: one line per XP source, a total, and a bar that
--- fills from the old XP to the new XP (looping through level-ups)
+-- The XP column of the end screen (WinScreen's XPSlot, built by UIBuilder):
+-- one line per XP source, a total, and a bar that fills from the old XP to
+-- the new XP, looping through level-ups
 local function buildResults()
-    local gui = makeGui("MatchXP", 8)
-    gui.Enabled = false
+    local slot = playerGui:WaitForChild("WinScreen"):WaitForChild("Overlay"):WaitForChild("Card"):WaitForChild("XPSlot")
 
-    local panel = UITheme.panel(gui, "Panel", UDim2.new(0.5, -190, 1, -246), UDim2.new(0, 380, 0, 230))
-    UITheme.padding(panel, 14)
-
-    local header = UITheme.label(panel, "Header", "MATCH XP", FONTS.header, 24, COLORS.tesla)
-    header.Size = UDim2.new(1, 0, 0, 26)
+    local header = UITheme.label(slot, "Header", "MATCH XP", FONTS.header, 18, COLORS.tesla)
     header.TextXAlignment = Enum.TextXAlignment.Left
 
-    local list = Instance.new("Frame")
-    list.Name = "Lines"
-    list.BackgroundTransparency = 1
-    list.Position = UDim2.new(0, 0, 0, 30)
-    list.Size = UDim2.new(1, 0, 0, 112)
-    list.Parent = panel
-    local layout = Instance.new("UIListLayout")
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Padding = UDim.new(0, 2)
-    layout.Parent = list
-
-    local total = UITheme.label(panel, "Total", "", FONTS.header, 20, COLORS.text)
-    total.Position = UDim2.new(0, 0, 0, 146)
-    total.Size = UDim2.new(1, 0, 0, 24)
+    local total = UITheme.label(slot, "Total", "", FONTS.header, 18, COLORS.text)
     total.TextXAlignment = Enum.TextXAlignment.Right
 
-    local level = UITheme.label(panel, "Level", "", FONTS.header, 20, COLORS.text)
-    level.Position = UDim2.new(0, 0, 0, 146)
-    level.Size = UDim2.new(0.5, 0, 0, 24)
+    local list = UITheme.group(slot, "Lines", UDim2.new(0, 0, 0, 28), UDim2.new(1, 0, 1, -112))
+    UITheme.list(list, Enum.FillDirection.Vertical, 2)
+
+    local level = UITheme.label(slot, "Level", "", FONTS.header, 20, COLORS.text)
+    level.AnchorPoint = Vector2.new(0, 1)
+    level.Position = UDim2.new(0, 0, 1, -58)
     level.TextXAlignment = Enum.TextXAlignment.Left
 
-    local _, fill = UITheme.bar(panel, "Bar", UDim2.new(0, 0, 0, 174), UDim2.new(1, 0, 0, 14))
-
-    local xpText = UITheme.label(panel, "XPText", "", FONTS.body, 13, COLORS.subtext)
-    xpText.Position = UDim2.new(0, 0, 0, 188)
-    xpText.Size = UDim2.new(1, 0, 0, 16)
+    local xpText = UITheme.label(slot, "XPText", "", FONTS.body, 13, COLORS.subtext)
+    xpText.AnchorPoint = Vector2.new(0, 1)
+    xpText.Position = UDim2.new(0, 0, 1, -58)
     xpText.TextXAlignment = Enum.TextXAlignment.Right
 
-    ui.results = { gui = gui, list = list, total = total, level = level, fill = fill, xpText = xpText }
+    local _, fill = UITheme.bar(slot, "Bar", UDim2.new(0, 0, 1, -54), UDim2.new(1, 0, 0, 14))
+
+    -- level-ups during the end screen show here instead of as a popup
+    local levelUpLine = UITheme.label(slot, "LevelUpLine", "", FONTS.header, 18, COLORS.amber)
+    levelUpLine.AnchorPoint = Vector2.new(0, 1)
+    levelUpLine.Position = UDim2.new(0, 0, 1, 0)
+    levelUpLine.Size = UDim2.new(1, 0, 0, 34)
+    levelUpLine.TextWrapped = true
+    levelUpLine.TextXAlignment = Enum.TextXAlignment.Left
+
+    ui.results = {
+        list = list, total = total, level = level, fill = fill,
+        xpText = xpText, levelUpLine = levelUpLine,
+    }
 end
 
--- Center popup for each level reached
+-- Center popup for a level reached outside the end screen
 local function buildLevelUp()
-    local gui = makeGui("LevelUp", 12)
-    gui.Enabled = false
+    local gui = UITheme.screenGui(playerGui, "LevelUp", LAYER.celebration, false)
 
     local panel = UITheme.panel(gui, "Panel", UDim2.new(0.5, 0, 0.36, 0), UDim2.new(0, 320, 0, 136))
     panel.AnchorPoint = Vector2.new(0.5, 0.5)
-    -- recolor the panel's edge: only one UIStroke per frame is drawn
     local edge = panel:FindFirstChildOfClass("UIStroke")
     edge.Color = COLORS.tesla
     edge.Thickness = 2
-    local scale = Instance.new("UIScale")   -- scaled for the pop-in animation
+    UITheme.autoScale(panel, 400, 320)
+    local scale = Instance.new("UIScale")   -- tweened for the pop-in
+    scale.Name = "PopScale"
     scale.Parent = panel
 
     local caption = UITheme.label(panel, "Caption", "LEVEL UP", FONTS.header, 22, COLORS.tesla)
@@ -261,14 +227,10 @@ end
 -- state: "reached", "next" (the level being worked toward) or "locked"
 local function buildRoadCard(level : number, state : string, fraction : number)
     local milestone = Progression.isMilestone(level)
-    local card = Instance.new("Frame")
-    card.Name = "Level" .. level
+    local card = UITheme.group(ui.road.strip, "Level" .. level, UDim2.new(), UDim2.new(0, CARD_WIDTH, 1, -12))
     card.LayoutOrder = level
-    card.Size = UDim2.new(0, CARD_WIDTH, 1, -12)
-    card.BackgroundColor3 = state == "next" and COLORS.teslaDark or COLORS.panelLight
     card.BackgroundTransparency = state == "reached" and 0.5 or 0
-    card.BorderSizePixel = 0
-    card.Parent = ui.road.strip
+    card.BackgroundColor3 = state == "next" and COLORS.teslaDark or COLORS.panelLight
     UITheme.corner(card, 8)
     UITheme.padding(card, 8)
     local edgeColor = (state == "next" and COLORS.tesla) or (milestone and COLORS.amber) or COLORS.edge
@@ -281,7 +243,7 @@ local function buildRoadCard(level : number, state : string, fraction : number)
     local rewards = UITheme.label(card, "Rewards", describeRewards(Progression.rewardsForLevel(level), "\n"),
         FONTS.body, 15, milestone and COLORS.amber or textColor)
     rewards.Position = UDim2.new(0, 0, 0, 36)
-    rewards.Size = UDim2.new(1, 0, 1, -66)
+    rewards.Size = UDim2.new(1, 0, 1, -76)
     rewards.TextWrapped = true
     rewards.TextYAlignment = Enum.TextYAlignment.Top
 
@@ -292,9 +254,9 @@ local function buildRoadCard(level : number, state : string, fraction : number)
         status.Text = "UNLOCKED"
     elseif state == "next" then
         -- progress toward this level, inside the card
-        local _, fill = UITheme.bar(card, "Bar", UDim2.new(0, 0, 1, -16), UDim2.new(1, 0, 0, 10))
+        local _, fill = UITheme.bar(card, "Bar", UDim2.new(0, 0, 1, -12), UDim2.new(1, 0, 0, 10))
         fill.Size = UDim2.new(fraction, 0, 1, 0)
-        status.Position = UDim2.new(0, 0, 1, -38)
+        status.Position = UDim2.new(0, 0, 1, -36)
         status.Text = "NEXT"
         status.TextColor3 = COLORS.tesla
     end
@@ -307,7 +269,7 @@ local function refreshRoad()
     end
 
     local level, into, needed = Progression.fromTotalXp(player:GetAttribute("XP") or 0)
-    road.subtitle.Text = string.format("Level %d  ·  %d / %d XP to level %d. Every level pays out; gold levels pay extra.",
+    road.subtitle.Text = string.format("Level %d  -  %d / %d XP to level %d. Gold levels pay extra.",
         level, math.floor(into), needed, level + 1)
 
     local first = math.max(2, level - ROAD_BEHIND + 1)   -- level 1 is where everyone starts
@@ -315,14 +277,13 @@ local function refreshRoad()
         local state = (shown <= level and "reached") or (shown == level + 1 and "next") or "locked"
         buildRoadCard(shown, state, into / needed)
     end
-
     -- the strip starts a level or two before "next", so the start is the right view
     road.strip.CanvasPosition = Vector2.new(0, 0)
 end
 
-local function setRoadOpen(open : boolean)
-    if open then refreshRoad() end
-    ui.road.gui.Enabled = open
+local function openRoad()
+    refreshRoad()
+    ScreenManager.open(ROAD_WINDOW)
 end
 
 -- ─────────────────────────────────────────
@@ -333,7 +294,7 @@ local function updateBadge()
     if animating then return end   -- the breakdown calls this again when it ends
     local level, text, fraction = formatXpText(player:GetAttribute("XP") or 0)
     local badge = ui.badge
-    if badge.levelNumber.Text ~= tostring(level) and badge.levelNumber.Text ~= "" then
+    if badge.levelNumber.Text ~= tostring(level) then
         -- brief flash on the badge when the level changes
         badge.levelBox.BackgroundColor3 = COLORS.tesla
         TweenService:Create(badge.levelBox, TweenInfo.new(0.8), { BackgroundColor3 = COLORS.teslaDark }):Play()
@@ -344,18 +305,18 @@ local function updateBadge()
     badge.title.Text = string.upper(player:GetAttribute("Title") or "")
     TweenService:Create(badge.fill, TweenInfo.new(0.4, Enum.EasingStyle.Quad), { Size = UDim2.new(fraction, 0, 1, 0) }):Play()
 
-    if ui.road.gui.Enabled then refreshRoad() end
+    if ScreenManager.isOpen(ROAD_WINDOW) then refreshRoad() end
 end
 
--- levelUp = { level, rewards } from ProgressionService
+-- levelUp = { level, rewards } from ProgressionService. Waits for any open
+-- window to close first, so it never lands on top of one.
 local function showLevelUp(levelUp)
+    ScreenManager.waitUntilClear()
     local popup = ui.levelUp
     popup.level.Text = "LEVEL " .. levelUp.level
     popup.rewards.Text = describeRewards(levelUp.rewards, "   ")
-
-    popup.scale.Scale = 0.6
     popup.gui.Enabled = true
-    TweenService:Create(popup.scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+    UITheme.popIn(popup.scale)
     task.wait(POPUP_DURATION)
     popup.gui.Enabled = false
 end
@@ -390,19 +351,16 @@ local function runFill(xpBefore : number, xpAfter : number)
     end
 end
 
-local function clearLines()
-    for _, child in ipairs(ui.results.list:GetChildren()) do
-        if child:IsA("TextLabel") then child:Destroy() end
-    end
-end
-
-local function hideResults()
+local function clearResults()
     if resultsThread and coroutine.running() ~= resultsThread then
         task.cancel(resultsThread)
     end
     resultsThread = nil
-    ui.results.gui.Enabled = false
-    ui.levelUp.gui.Enabled = false
+    for _, child in ipairs(ui.results.list:GetChildren()) do
+        if child:IsA("TextLabel") then child:Destroy() end
+    end
+    ui.results.total.Text = ""
+    ui.results.levelUpLine.Text = ""
     animating = false
     updateBadge()
 end
@@ -410,16 +368,10 @@ end
 -- Plays the whole breakdown. Runs in its own thread so it can wait.
 local function playResults(payload)
     local results = ui.results
-    clearLines()
-    results.total.Text = ""
-    results.gui.Enabled = true
 
     if payload.idle then
-        addLine("No XP: buy a machine to earn XP", nil, 1)
-        local level, text, fraction = formatXpText(player:GetAttribute("XP") or 0)
-        results.level.Text = "LEVEL " .. level
-        results.xpText.Text = text
-        results.fill.Size = UDim2.new(fraction, 0, 1, 0)
+        addLine("No XP this match: buy a machine to earn XP", nil, 1)
+        runFill(player:GetAttribute("XP") or 0, player:GetAttribute("XP") or 0)
         return
     end
 
@@ -437,8 +389,15 @@ local function playResults(payload)
     animating = false
     updateBadge()
 
-    for _, levelUp in ipairs(payload.levelUps) do
-        showLevelUp(levelUp)
+    if #payload.levelUps > 0 then
+        local last = payload.levelUps[#payload.levelUps]
+        local rewards = {}
+        for _, levelUp in ipairs(payload.levelUps) do
+            table.insert(rewards, describeRewards(levelUp.rewards, "  "))
+        end
+        results.levelUpLine.Text = "LEVEL UP!  LV " .. last.level .. "   " .. table.concat(rewards, "  ")
+        results.levelUpLine.TextTransparency = 1
+        TweenService:Create(results.levelUpLine, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
     end
 end
 
@@ -450,11 +409,11 @@ local function onProgressionEvent(payload)
     if type(payload) ~= "table" then return end
 
     if payload.action == "MATCH_XP" then
-        hideResults()
+        clearResults()
         resultsThread = task.spawn(playResults, payload)
     elseif payload.action == "XP_GAINED" and type(payload.levelUps) == "table" then
-        -- outside a match: the badge updates from the attribute; just
-        -- celebrate any level reached
+        -- outside a match: the badge updates from the attribute; celebrate
+        -- any level reached once the player's window is closed
         task.spawn(function()
             for _, levelUp in ipairs(payload.levelUps) do
                 showLevelUp(levelUp)
@@ -465,7 +424,7 @@ end
 
 -- Opens the level road (the badge does this; a lobby prompt could too)
 function ProgressionController.openRoad()
-    setRoadOpen(true)
+    openRoad()
 end
 
 function ProgressionController.init()
@@ -475,10 +434,11 @@ function ProgressionController.init()
     buildLevelUp()
 
     ui.badge.button.Activated:Connect(function()
-        setRoadOpen(not ui.road.gui.Enabled)
-    end)
-    ui.road.close.Activated:Connect(function()
-        setRoadOpen(false)
+        if ScreenManager.isOpen(ROAD_WINDOW) then
+            ScreenManager.close(ROAD_WINDOW)
+        else
+            openRoad()
+        end
     end)
 
     player:GetAttributeChangedSignal("XP"):Connect(updateBadge)
@@ -487,12 +447,11 @@ function ProgressionController.init()
 
     ProgressionEvent.OnClientEvent:Connect(onProgressionEvent)
 
-    -- the breakdown belongs to the end screen; close it when the next
-    -- match flow starts
+    -- the XP column belongs to one end screen; wipe it for the next match
     MatchEvent.OnClientEvent:Connect(function(payload)
         if type(payload) == "table" and payload.action == "STATE_CHANGED"
-            and payload.newState ~= GameState.ENDING then
-            hideResults()
+            and payload.newState == GameState.WAITING then
+            clearResults()
         end
     end)
 end

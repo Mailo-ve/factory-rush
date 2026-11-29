@@ -1,310 +1,246 @@
 -- UIService.lua
--- Owns: all UI state and rendering
--- Listens to all server RemoteEvents and updates UI accordingly
--- Does not: fire RemoteEvents, make game decisions,
---           store authoritative state
+-- Owns: the match-flow screens: lobby status, match HUD (money, timer,
+--       standings, event banner), the machine panel, the end screen, and
+--       notifications
+-- Listens to server RemoteEvents and updates those screens
+-- Does not: fire RemoteEvents, make game decisions, or store
+--           authoritative state (the server's messages are the truth)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players           = game:GetService("Players")
+local StarterGui        = game:GetService("StarterGui")
 
-local GameState         = require(ReplicatedStorage.Shared.State.GameState)
-local UIConfig          = require(ReplicatedStorage.Shared.Config.UIConfig)
-local EconomyEvent      = ReplicatedStorage.Shared.RemoteEvents.EconomyEvent
-local LeaderboardEvent  = ReplicatedStorage.Shared.RemoteEvents.LeaderboardEvent
-local MatchEvent        = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
-local NotifyEvent       = ReplicatedStorage.Shared.RemoteEvents.NotifyEvent
-
-local QueueEvent = ReplicatedStorage.Shared.RemoteEvents.QueueEvent
-
+local GameState     = require(ReplicatedStorage.Shared.State.GameState)
+local UIConfig      = require(ReplicatedStorage.Shared.Config.UIConfig)
+local MatchConfig   = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
+local UITheme       = require(script.Parent.Parent.UITheme)
+local ScreenManager = require(script.Parent.ScreenManager)
+
+local EconomyEvent     = ReplicatedStorage.Shared.RemoteEvents.EconomyEvent
+local LeaderboardEvent = ReplicatedStorage.Shared.RemoteEvents.LeaderboardEvent
+local MatchEvent       = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
+local NotifyEvent      = ReplicatedStorage.Shared.RemoteEvents.NotifyEvent
+local QueueEvent       = ReplicatedStorage.Shared.RemoteEvents.QueueEvent
+
+local COLORS = UITheme.COLORS
 
 local UIService = {}
-
-local MatchConfig = require(ReplicatedStorage.Shared.Config.MatchConfig)
-local countdownThread = nil
-
--- ─────────────────────────────────────────
--- PRIVATE STATE
--- ─────────────────────────────────────────
 
 local player    = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
--- UI element references — populated in init()
--- All names must match exactly what is built in Studio
-local ui = {
-    -- HUD elements
-    moneyLabel      = nil,  -- TextLabel showing current balance
-    incomeLabel     = nil,  -- TextLabel showing currentIncome per tick
-    shopPanel       = nil,  -- Frame containing machine buy buttons
-    upgradePanel    = nil,  -- Frame containing upgrade branch buttons
+-- UI references, filled by collectUIReferences()
+local ui = {}
 
-    -- Leaderboard elements
-    leaderboardFrame    = nil,  -- Frame containing leaderboard entries
-    leaderboardTemplate = nil,  -- Template TextLabel cloned per entry
-
-    -- Full-screen panels
-    waitingScreen   = nil,  -- shown during WAITING
-    countdownScreen = nil,  -- shown during COUNTDOWN
-    countdownLabel  = nil,  -- TextLabel showing countdown number
-    hudScreen       = nil,  -- shown during PLAYING
-    winScreen       = nil,  -- shown during ENDING
-    winLabel        = nil,  -- TextLabel showing winner name and money
-}
+local queued          = false
+local countdownThread = nil
+local matchTimerThread = nil
+local eventBannerThread = nil
+local noticeThread    = nil
 
 -- ─────────────────────────────────────────
--- PRIVATE HELPERS
+-- FORMATTING
 -- ─────────────────────────────────────────
 
--- Formats a number as a readable money string
--- 1000 → "$1,000"   1000000 → "$1,000,000"
+-- 1000 -> "$1,000"
 local function formatMoney(amount : number) : string
-    local formatted = tostring(math.floor(amount))
-    local result    = ""
-    local length    = #formatted
-
-    for i = 1, length do
-        if i > 1 and (length - i + 1) % 3 == 0 then
-            result = result .. ","
-        end
-        result = result .. string.sub(formatted, i, i)
+    local digits = tostring(math.floor(amount))
+    local formatted = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    if formatted:sub(1, 1) == "," then
+        formatted = formatted:sub(2)
     end
-
-    return UIConfig.CURRENCY_SYMBOL .. result
+    return UIConfig.CURRENCY_SYMBOL .. formatted
 end
 
--- Hides all full-screen panels
--- Called before showing the correct one for the current state
-local function hideAllScreens()
-    if ui.waitingScreen   then ui.waitingScreen.Enabled   = false end
-    if ui.countdownScreen then ui.countdownScreen.Enabled = false end
-    if ui.hudScreen       then ui.hudScreen.Enabled       = false end
-    if ui.winScreen       then ui.winScreen.Enabled       = false end
+-- 1500 -> "$1.5k", 2000000 -> "$2M", for tight spaces
+local function formatShort(amount : number) : string
+    if amount >= 1e6 then return string.format("%s%gM", UIConfig.CURRENCY_SYMBOL, math.floor(amount / 1e4) / 100) end
+    if amount >= 1e3 then return string.format("%s%gk", UIConfig.CURRENCY_SYMBOL, math.floor(amount / 100) / 10) end
+    return UIConfig.CURRENCY_SYMBOL .. math.floor(amount)
+end
+
+local function formatClock(seconds : number) : string
+    seconds = math.max(0, math.floor(seconds))
+    return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+local function stopThread(thread)
+    if thread and coroutine.running() ~= thread then
+        task.cancel(thread)
+    end
 end
 
 -- ─────────────────────────────────────────
--- PRIVATE EVENT HANDLERS
+-- LOBBY STATUS
 -- ─────────────────────────────────────────
 
--- Called when server fires EconomyEvent(MONEY_UPDATED)
--- Updates the player's money and income labels
-local function onMoneyUpdated(payload)
-    if not payload or type(payload) ~= "table" then return end
-
-    if ui.moneyLabel then
-        ui.moneyLabel.Text = formatMoney(payload.newBalance)
-    end
-
-    if ui.incomeLabel then
-        ui.incomeLabel.Text = formatMoney(payload.currentIncome)
-            .. " " .. UIConfig.INCOME_LABEL
-    end
+local function setLobbyStatus(title : string, subtitle : string, titleColor : Color3?)
+    ui.statusTitle.Text = title
+    ui.statusTitle.TextColor3 = titleColor or COLORS.text
+    ui.statusSubtitle.Text = subtitle
 end
 
--- Called when server fires LeaderboardEvent(UPDATED)
--- Rebuilds the leaderboard UI from the sorted player array
-local function onLeaderboardUpdated(payload)
-    if not payload or type(payload) ~= "table" then return end
-    if not ui.leaderboardFrame or not ui.leaderboardTemplate then return end
-
-    -- Clear existing entries (except the template itself)
-    for _, child in ipairs(ui.leaderboardFrame:GetChildren()) do
-        if child ~= ui.leaderboardTemplate and child:IsA("TextLabel") then
-            child:Destroy()
-        end
-    end
-
-    -- Rebuild from sorted payload
-    for rank, entry in ipairs(payload.players) do
-        local label = ui.leaderboardTemplate:Clone()
-        label.Text    = rank .. ". " .. entry.name .. "  " .. formatMoney(entry.money)
-        label.Visible = true
-        label.Parent  = ui.leaderboardFrame
-    end
-end
-
-local function stopCountdownDisplay()
-    if countdownThread then
-        task.cancel(countdownThread)
-        countdownThread = nil
-    end
-end
-
-local function startCountdownDisplay()
-    stopCountdownDisplay()
-    countdownThread = task.spawn(function()
-        local remaining = MatchConfig.COUNTDOWN_DURATION
-        while remaining > 0 do
-            if ui.countdownLabel then ui.countdownLabel.Text = tostring(remaining) end
-            task.wait(1)
-            remaining -= 1
-        end
-        if ui.countdownLabel then ui.countdownLabel.Text = "0" end
-    end)
+local function showIdleStatus()
+    setLobbyStatus("PLAY", "Step into the PLAY gate to join the next match", COLORS.amber)
 end
 
 -- Relabels the queue gate's prompt for this player only. A property set
 -- on the client does not replicate, so everyone sees their own label;
 -- pressing it still goes to the server, which decides join or leave.
-local function setQueuePromptLabel(queued : boolean)
+local function setQueuePromptLabel(isQueued : boolean)
     local lobby  = workspace:FindFirstChild("Lobby")
     local area   = lobby and lobby:FindFirstChild("QueueArea")
     local prompt = area and area:FindFirstChildWhichIsA("ProximityPrompt")
     if prompt then
-        prompt.ActionText = queued and "Leave Queue" or "Join Queue"
+        prompt.ActionText = isQueued and "Leave Queue" or "Join Queue"
     end
 end
 
--- Called when server fires MatchEvent(STATE_CHANGED)
--- Shows the correct full-screen panel for the new state
-local function onStateChanged(payload)
-    if not payload or type(payload) ~= "table" then return end
-    hideAllScreens()
+local function stopCountdownDisplay()
+    stopThread(countdownThread)
+    countdownThread = nil
+end
+
+local function startCountdownDisplay(modifierText : string)
     stopCountdownDisplay()
-    local newState = payload.newState
+    countdownThread = task.spawn(function()
+        for remaining = MatchConfig.COUNTDOWN_DURATION, 0, -1 do
+            setLobbyStatus("MATCH STARTS IN " .. remaining, modifierText, COLORS.tesla)
+            task.wait(1)
+        end
+    end)
+end
 
-    if newState == GameState.COUNTDOWN then
-        if ui.countdownScreen then ui.countdownScreen.Enabled = true end
-        if ui.modifierLabel then
-            if payload.modifierName then
-                ui.modifierLabel.Text = payload.modifierName .. ": " .. payload.modifierDescription
+-- ─────────────────────────────────────────
+-- MATCH HUD
+-- ─────────────────────────────────────────
+
+local function onMoneyUpdated(payload)
+    ui.moneyLabel.Text = formatMoney(payload.newBalance)
+    ui.incomeLabel.Text = "+" .. formatMoney(payload.currentIncome) .. " " .. UIConfig.INCOME_LABEL
+    local progress = math.clamp(payload.newBalance / MatchConfig.WIN_CONDITION, 0, 1)
+    ui.goalFill.Size = UDim2.new(progress, 0, 1, 0)
+end
+
+-- Counts the match clock down on the client from the shared duration.
+-- Display only: the server ends the match on its own timer.
+local function startMatchTimer()
+    stopThread(matchTimerThread)
+    local startedAt = os.clock()
+    matchTimerThread = task.spawn(function()
+        while true do
+            local elapsed = os.clock() - startedAt
+            ui.timerLabel.Text = formatClock(MatchConfig.MATCH_DURATION - elapsed)
+            local accelerated = elapsed >= MatchConfig.ACCELERATOR_START
+            ui.timerLabel.TextColor3 = accelerated and COLORS.danger or COLORS.text
+            if accelerated then
+                ui.goalLabel.Text = "INCOME x" .. MatchConfig.ACCELERATOR_MULTIPLIER
+                ui.goalLabel.TextColor3 = COLORS.amber
             else
-                ui.modifierLabel.Text = ""
+                ui.goalLabel.Text = "GOAL " .. formatShort(MatchConfig.WIN_CONDITION)
+                ui.goalLabel.TextColor3 = COLORS.subtext
             end
+            task.wait(0.5)
         end
-        startCountdownDisplay() 
-    elseif newState == GameState.PLAYING then
-        if ui.hudScreen then ui.hudScreen.Enabled = true end
-        setQueuePromptLabel(false)   -- the match start took us out of the queue
-    elseif newState == GameState.ENDING then
-        if ui.winScreen then ui.winScreen.Enabled = true end
-        if ui.standingsRows and payload.standings then
-            for i, row in ipairs(ui.standingsRows) do
-                local entry = payload.standings[i]
-                if entry then
-                    row.Text    = i .. ". " .. entry.name .. " — $" .. entry.money
-                    row.Visible = true
-                else
-                    row.Visible = false
-                end
-            end
+    end)
+end
+
+local function onLeaderboardUpdated(payload)
+    for _, child in ipairs(ui.leaderboard:GetChildren()) do
+        if child:IsA("Frame") and child ~= ui.leaderboardTemplate then
+            child:Destroy()
         end
+    end
+
+    for rank, entry in ipairs(payload.players) do
+        if rank > UIConfig.LEADERBOARD_MAX_ENTRIES then break end
+        local row = ui.leaderboardTemplate:Clone()
+        row.Name = "Entry" .. rank
+        row.LayoutOrder = rank
+        row.Rank.Text = tostring(rank)
+        row.NameLabel.Text = entry.name
+        row.Money.Text = formatShort(entry.money)
+        if entry.userId == player.UserId then
+            row.BackgroundTransparency = 0.2   -- your own row stands out
+            row.Rank.TextColor3 = COLORS.tesla
+        end
+        row.Visible = true
+        row.Parent = ui.leaderboard
     end
 end
 
--- Called when server fires MatchEvent(GAME_WON)
--- Displays the win screen with winner information
-local function onGameWon(payload)
-    if not payload or type(payload) ~= "table" then return end
-
-    hideAllScreens()
-
-    if ui.winScreen then ui.winScreen.Enabled = true end
-
-    if ui.winLabel then
-        if payload.winnerName then
-            ui.winLabel.Text = payload.winnerName
-                .. " " .. UIConfig.WIN_MESSAGE
-                .. "\n" .. formatMoney(payload.winnerMoney)
-        else
-            -- nil winnerName means match ended by timeout
-            ui.winLabel.Text = "Time's up!\nNo winner this match."
-        end
-    end
+-- The Roblox player list sits in the top-right corner, where the match
+-- standings go. Hide it during a match and bring it back in the lobby
+-- (where it shows Level and Wins).
+local function setPlayerListVisible(visible : boolean)
+    pcall(function()
+        StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, visible)
+    end)
 end
 
 -- ─────────────────────────────────────────
--- PRIVATE SETUP
+-- EVENT BANNER
 -- ─────────────────────────────────────────
-
-local function onQueueStatus(payload)
-    if not payload or type(payload) ~= "table" then return end
-
-    if payload.action == "QUEUE_JOINED" then
-        if ui.waitingScreen then ui.waitingScreen.Enabled = true end
-        setQueuePromptLabel(true)
-
-    elseif payload.action == "QUEUE_UPDATE" then
-        if ui.waitingScreen then ui.waitingScreen.Enabled = true end
-        if ui.waitingSubtitle then
-            ui.waitingSubtitle.Text = payload.count .. " / " .. payload.max
-                .. " players — need " .. payload.needed .. " to start"
-        end
-
-    elseif payload.action == "QUEUE_LEFT" then
-        if ui.waitingScreen then ui.waitingScreen.Enabled = false end
-        setQueuePromptLabel(false)
-    end
-end
-
-local eventBannerThread = nil
 
 local function stopEventBannerTimer()
-    if eventBannerThread then
-        task.cancel(eventBannerThread)
-        eventBannerThread = nil
-    end
+    stopThread(eventBannerThread)
+    eventBannerThread = nil
 end
 
--- duration nil means "stays up until something explicitly hides it"
+-- color tints the title and edge; the card stays the theme's dark panel.
+-- duration nil means it stays up until something hides it.
 local function showEventBanner(title : string, subtitle : string, color : Color3, duration : number?)
     stopEventBannerTimer()
-
-    if ui.eventBannerCard then ui.eventBannerCard.BackgroundColor3 = color end
-    if ui.eventBannerTitle then ui.eventBannerTitle.Text = title end
-    if ui.eventBannerSubtitle then ui.eventBannerSubtitle.Text = subtitle end
-    if ui.eventBanner then ui.eventBanner.Enabled = true end
+    ui.bannerTitle.Text = title
+    ui.bannerTitle.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.3)   -- brighter, readable on dark
+    ui.bannerStroke.Color = color
+    ui.bannerSubtitle.Text = subtitle
+    ui.banner.Visible = true
 
     if duration then
         eventBannerThread = task.delay(duration, function()
             eventBannerThread = nil
-            if ui.eventBanner then ui.eventBanner.Enabled = false end
+            ui.banner.Visible = false
         end)
     end
 end
 
 local function hideEventBanner()
     stopEventBannerTimer()
-    if ui.eventBanner then ui.eventBanner.Enabled = false end
+    ui.banner.Visible = false
 end
 
--- Banner whose subtitle ends in a live "(Ns)" countdown. It stays up at
+-- Banner whose subtitle ends in a live seconds countdown. It stays up at
 -- 0s; the server's next message replaces or hides it.
 local function showCountdownBanner(title : string, subtitle : string, color : Color3, seconds : number)
     showEventBanner(title, subtitle, color, nil)
-
     eventBannerThread = task.spawn(function()
-        local remaining = seconds
-        while remaining >= 0 do
-            if ui.eventBannerSubtitle then
-                ui.eventBannerSubtitle.Text = subtitle .. " " .. remaining .. "s"
-            end
+        for remaining = seconds, 0, -1 do
+            ui.bannerSubtitle.Text = subtitle .. " " .. remaining .. "s"
             task.wait(1)
-            remaining -= 1
         end
         eventBannerThread = nil
     end)
 end
 
 local function showEventAnnouncement(eventName : string, description : string, countdown : number)
-    stopEventBannerTimer()
-    if ui.eventBannerCard then ui.eventBannerCard.BackgroundColor3 = Color3.fromRGB(120, 40, 40) end
-    if ui.eventBannerTitle then ui.eventBannerTitle.Text = eventName .. "!" end
-
+    showEventBanner(eventName .. "!", description, COLORS.danger, nil)
     eventBannerThread = task.spawn(function()
-        local remaining = countdown
-        while remaining > 0 do
-            if ui.eventBannerSubtitle then
-                ui.eventBannerSubtitle.Text = description .. " (" .. remaining .. "s)"
-            end
-            if ui.eventBanner then ui.eventBanner.Enabled = true end
+        for remaining = countdown, 1, -1 do
+            ui.bannerSubtitle.Text = description .. " (" .. remaining .. "s)"
             task.wait(1)
-            remaining -= 1
         end
         eventBannerThread = nil
-        if ui.eventBanner then ui.eventBanner.Enabled = false end
+        ui.banner.Visible = false
     end)
 end
+
+local EVENT_COLORS = {
+    blackout = Color3.fromRGB(200, 160, 60),
+    good     = COLORS.success,
+    danger   = COLORS.danger,
+}
 
 local function onWorldEvent(payload : {[string]: any})
     local action = payload.action
@@ -313,64 +249,138 @@ local function onWorldEvent(payload : {[string]: any})
         showEventAnnouncement(payload.eventName, payload.description, payload.countdown)
 
     elseif action == "BLACKOUT_START" then
-        showEventBanner("Power Outage",
-            "Find the generators and hold E to restore power...",
-            Color3.fromRGB(70, 55, 20), nil)
+        showEventBanner("POWER OUTAGE", "Find the generators and hold E to restore power.", EVENT_COLORS.blackout, nil)
 
     elseif action == "BLACKOUT_END" then
         hideEventBanner()
 
     elseif action == "BLACKOUT_SUPPLY_FIXED" then
-        showEventBanner(
-            "Generator " .. payload.supply .. " Restored!",
-            payload.playerName .. " earned" .. payload.rewardText,
-            Color3.fromRGB(40, 110, 60), 4
-        )
+        showEventBanner("GENERATOR " .. payload.supply .. " RESTORED",
+            payload.playerName .. " earned" .. payload.rewardText, EVENT_COLORS.good, 4)
 
     elseif action == "FLOOR_IS_LAVA_START" then
-        showEventBanner("FLOOR IS LAVA",
-            "Stay off the ground — get to a pad or machine!",
-            Color3.fromRGB(150, 40, 20), nil)
+        showEventBanner("FLOOR IS LAVA", "Stay off the ground. Get onto a pad or machine!", EVENT_COLORS.danger, nil)
 
     elseif action == "FLOOR_IS_LAVA_END" then
         hideEventBanner()
 
     elseif action == "EVACUATION_START" then
-        showCountdownBanner("EVACUATE",
-            "Get to the flashing safe zone! Lockdown in",
-            Color3.fromRGB(150, 40, 20), payload.evacuateTime)
+        showCountdownBanner("EVACUATE", "Get to the flashing safe zone! Lockdown in", EVENT_COLORS.danger, payload.evacuateTime)
 
     elseif action == "EVACUATION_LOCKDOWN" then
-        showCountdownBanner("LOCKDOWN",
-            "Anyone outside the safe zone is eliminated! Ends in",
-            Color3.fromRGB(110, 20, 20), payload.remaining)
+        showCountdownBanner("LOCKDOWN", "Anyone outside the safe zone is eliminated! Ends in", EVENT_COLORS.danger, payload.remaining)
 
     elseif action == "EVACUATION_END" then
         hideEventBanner()
     end
 end
 
-local NOTICE_STYLES = {
-    error = { background = Color3.fromRGB(235, 225, 225), text = Color3.fromRGB(150, 20, 20) },
-    info  = { background = Color3.fromRGB(45, 45, 60),     text = Color3.fromRGB(230, 230, 240) },
+-- ─────────────────────────────────────────
+-- STATE CHANGES
+-- ─────────────────────────────────────────
+
+local function onStateChanged(payload)
+    local newState = payload.newState
+    stopCountdownDisplay()
+
+    if newState == GameState.COUNTDOWN then
+        local modifier = payload.modifierName
+            and (payload.modifierName .. ": " .. payload.modifierDescription)
+            or "Get ready"
+        startCountdownDisplay(modifier)
+
+    elseif newState == GameState.PLAYING then
+        queued = false
+        setQueuePromptLabel(false)
+        ScreenManager.closeAll()   -- no lobby window stays open on the field
+        ui.lobbyStatus.Enabled = false
+        hideEventBanner()
+        ui.hud.Enabled = true
+        setPlayerListVisible(false)
+        startMatchTimer()
+
+    elseif newState == GameState.ENDING then
+        ScreenManager.closeAll()
+        stopThread(matchTimerThread)
+        hideEventBanner()
+        ui.hud.Enabled = false
+        ui.winScreen.Enabled = true
+        local standings = payload.standings or {}
+        for i, row in ipairs(ui.standingsRows) do
+            local entry = standings[i]
+            row.Visible = entry ~= nil
+            if entry then
+                row.Text = i .. ".  " .. entry.name .. "   " .. formatShort(entry.money)
+                row.TextColor3 = entry.userId == player.UserId and COLORS.tesla or COLORS.text
+            end
+        end
+
+    elseif newState == GameState.WAITING then
+        stopThread(matchTimerThread)
+        ui.hud.Enabled = false
+        ui.winScreen.Enabled = false
+        ui.lobbyStatus.Enabled = true
+        setPlayerListVisible(true)
+        if queued then
+            setLobbyStatus("IN QUEUE", "Waiting for players...", COLORS.tesla)
+        else
+            showIdleStatus()
+        end
+    end
+end
+
+local function onGameWon(payload)
+    if payload.winnerName then
+        ui.winLabel.Text = string.upper(payload.winnerName) .. " " .. string.upper(UIConfig.WIN_MESSAGE)
+        ui.winDetail.Text = "Reached " .. formatMoney(payload.winnerMoney)
+    else
+        -- no winner name means the match hit its time limit
+        ui.winLabel.Text = "TIME'S UP"
+        ui.winDetail.Text = "Nobody reached " .. formatShort(MatchConfig.WIN_CONDITION) .. " this time."
+    end
+end
+
+local function onQueueStatus(payload)
+    if type(payload) ~= "table" then return end
+
+    if payload.action == "QUEUE_JOINED" then
+        queued = true
+        setQueuePromptLabel(true)
+        setLobbyStatus("IN QUEUE", "Waiting for players...", COLORS.tesla)
+
+    elseif payload.action == "QUEUE_UPDATE" then
+        -- a running countdown owns the card until it ends
+        if countdownThread then return end
+        setLobbyStatus("IN QUEUE  " .. payload.count .. " / " .. payload.max,
+            payload.needed > 0 and ("Need " .. payload.needed .. " more to start") or "Starting soon",
+            COLORS.tesla)
+
+    elseif payload.action == "QUEUE_LEFT" then
+        queued = false
+        setQueuePromptLabel(false)
+        showIdleStatus()
+    end
+end
+
+-- ─────────────────────────────────────────
+-- NOTIFICATIONS
+-- ─────────────────────────────────────────
+
+local NOTICE_EDGE = {
+    error   = COLORS.danger,
+    info    = COLORS.edge,
+    success = COLORS.success,
 }
 
-local noticeThread = nil
-
 local function onNotify(payload)
-    if not payload or not payload.text then return end
+    if type(payload) ~= "table" or not payload.text then return end
+    stopThread(noticeThread)
 
-    local style = NOTICE_STYLES[payload.kind] or NOTICE_STYLES.info
-
-    if noticeThread then
-        task.cancel(noticeThread)
-        noticeThread = nil
-    end
-
-    ui.noticeCard.BackgroundColor3 = style.background
-    ui.noticeLabel.TextColor3       = style.text
-    ui.noticeLabel.Text               = payload.text
-    ui.noticeToast.Enabled             = true
+    local edge = NOTICE_EDGE[payload.kind] or NOTICE_EDGE.info
+    ui.noticeStroke.Color = edge
+    ui.noticeLabel.TextColor3 = payload.kind == "error" and COLORS.danger or COLORS.text
+    ui.noticeLabel.Text = payload.text
+    ui.noticeToast.Enabled = true
 
     noticeThread = task.delay(payload.duration or 2.5, function()
         noticeThread = nil
@@ -378,26 +388,25 @@ local function onNotify(payload)
     end)
 end
 
--- Connects all RemoteEvent listeners
+-- ─────────────────────────────────────────
+-- SETUP
+-- ─────────────────────────────────────────
+
 local function connectEvents()
-    -- EconomyEvent carries multiple actions in future
-    -- Route by action field same pattern as server EventHandlers
     EconomyEvent.OnClientEvent:Connect(function(payload)
-        if not payload then return end
-        if payload.action == "MONEY_UPDATED" then
+        if type(payload) == "table" and payload.action == "MONEY_UPDATED" then
             onMoneyUpdated(payload)
         end
     end)
 
     LeaderboardEvent.OnClientEvent:Connect(function(payload)
-        if not payload then return end
-        if payload.action == "UPDATED" then
+        if type(payload) == "table" and payload.action == "UPDATED" then
             onLeaderboardUpdated(payload)
         end
     end)
 
     MatchEvent.OnClientEvent:Connect(function(payload)
-        if not payload then return end
+        if type(payload) ~= "table" then return end
         if payload.action == "STATE_CHANGED" then
             onStateChanged(payload)
         elseif payload.action == "GAME_WON" then
@@ -409,144 +418,106 @@ local function connectEvents()
 
     QueueEvent.OnClientEvent:Connect(onQueueStatus)
     NotifyEvent.OnClientEvent:Connect(onNotify)
-
 end
 
--- Collects all UI element references from PlayerGui
--- WaitForChild used throughout so script works even if UI loads slightly late
--- All names here must match exactly what is built in Studio
+-- Looks up every piece UIBuilder made. The names must match UIBuilder.
 local function collectUIReferences()
-    local hud = playerGui:WaitForChild("HUD")
+    ui.lobbyStatus    = playerGui:WaitForChild("LobbyStatus")
+    local statusCard  = ui.lobbyStatus:WaitForChild("Card")
+    ui.statusTitle    = statusCard:WaitForChild("Title")
+    ui.statusSubtitle = statusCard:WaitForChild("Subtitle")
 
-    -- HUD elements
+    ui.hud = playerGui:WaitForChild("HUD")
+    local stack = ui.hud:WaitForChild("TopCenter")
+    local moneyCard = stack:WaitForChild("MoneyCard")
+    ui.moneyLabel  = moneyCard:WaitForChild("MoneyLabel")
+    ui.incomeLabel = moneyCard:WaitForChild("IncomeLabel")
+    ui.timerLabel  = moneyCard:WaitForChild("TimerLabel")
+    ui.goalLabel   = moneyCard:WaitForChild("GoalLabel")
+    ui.goalFill    = moneyCard:WaitForChild("GoalBar"):WaitForChild("Fill")
 
-    -- was: ui.moneyLabel = hud:WaitForChild("MoneyLabel")
-    local moneyDisplay = hud:WaitForChild("MoneyDisplay")
-    ui.moneyLabel   = moneyDisplay:WaitForChild("MoneyLabel")
-    ui.incomeLabel  = moneyDisplay:WaitForChild("IncomeLabel")
+    ui.banner         = stack:WaitForChild("EventBanner")
+    ui.bannerTitle    = ui.banner:WaitForChild("Title")
+    ui.bannerSubtitle = ui.banner:WaitForChild("Subtitle")
+    ui.bannerStroke   = ui.banner:FindFirstChildOfClass("UIStroke")
 
-    -- Leaderboard
-    local leaderboard       = hud:WaitForChild("Leaderboard")
-    ui.leaderboardFrame     = leaderboard
-    ui.leaderboardTemplate  = leaderboard:WaitForChild("EntryTemplate")
-    ui.leaderboardTemplate.Visible = false  -- hide template, only clones are shown
+    ui.leaderboard         = ui.hud:WaitForChild("Leaderboard")
+    ui.leaderboardTemplate = ui.leaderboard:WaitForChild("EntryTemplate")
 
-    -- Full-screen panels
-    ui.waitingScreen    = playerGui:WaitForChild("WaitingScreen")
-    ui.countdownScreen   = playerGui:WaitForChild("CountdownScreen")
-    local countdownCard  = ui.countdownScreen:WaitForChild("Overlay"):WaitForChild("Card")
-    ui.countdownLabel    = countdownCard:WaitForChild("CountdownLabel")
-    ui.modifierLabel = countdownCard:WaitForChild("ModifierLabel")
-
-    -- Reference to Subtitle
-    local waitingCard  = ui.waitingScreen:WaitForChild("Card")
-    ui.waitingSubtitle = waitingCard:WaitForChild("Subtitle")
-
-
-    ui.hudScreen         = hud
-
-    ui.winScreen         = playerGui:WaitForChild("WinScreen")
-    local winCard        = ui.winScreen:WaitForChild("Overlay"):WaitForChild("Card")
-    ui.winLabel          = winCard:WaitForChild("WinLabel")
-
+    ui.winScreen = playerGui:WaitForChild("WinScreen")
+    local winCard = ui.winScreen:WaitForChild("Overlay"):WaitForChild("Card")
+    ui.winLabel  = winCard:WaitForChild("WinLabel")
+    ui.winDetail = winCard:WaitForChild("WinDetail")
     ui.standingsRows = {}
     local standingsList = winCard:WaitForChild("StandingsList")
     for i = 1, 8 do
         ui.standingsRows[i] = standingsList:WaitForChild("Row" .. i)
     end
 
-    ui.eventBanner         = playerGui:WaitForChild("EventBanner")
-    ui.eventBannerCard     = ui.eventBanner:WaitForChild("Card")
-    ui.eventBannerTitle    = ui.eventBannerCard:WaitForChild("Title")
-    ui.eventBannerSubtitle = ui.eventBannerCard:WaitForChild("Subtitle")
+    ui.machinePanel = playerGui:WaitForChild("MachinePanel")
+    local machineCard = ui.machinePanel:WaitForChild("Overlay"):WaitForChild("Card")
+    local machineBody = machineCard:WaitForChild("Body")
+    ui.statsMachineTypeLabel   = machineBody:WaitForChild("MachineTypeLabel")
+    ui.statsUpgradeBranchA     = machineBody:WaitForChild("UpgradeBranchA")
+    ui.statsUpgradeBranchB     = machineBody:WaitForChild("UpgradeBranchB")
+    ui.statsUpgradeStatusLabel = machineBody:WaitForChild("UpgradeStatusLabel")
+    ui.statsCloseButton        = machineCard:WaitForChild("CloseButton")
 
-    -- StatsPanel
-    local statsPanel            = hud:WaitForChild("StatsPanel")
-    ui.statsPanel               = statsPanel
-    ui.statsMachineTypeLabel    = statsPanel:WaitForChild("MachineTypeLabel")
-    ui.statsUpgradeBranchA      = statsPanel:WaitForChild("UpgradeBranchA")
-    ui.statsUpgradeBranchB      = statsPanel:WaitForChild("UpgradeBranchB")
-    ui.statsUpgradeStatusLabel  = statsPanel:WaitForChild("UpgradeStatusLabel")
-    ui.statsCloseButton         = statsPanel:WaitForChild("CloseStats")
-
-    ui.statsCloseButton.Activated:Connect(function()
-        UIService.hideStatsPanel()
-    end)
-
-    ui.noticeToast = playerGui:WaitForChild("NoticeToast")
-    ui.noticeCard   = ui.noticeToast:WaitForChild("Card")
-    ui.noticeLabel   = ui.noticeCard:WaitForChild("Label")
-
+    ui.noticeToast  = playerGui:WaitForChild("NoticeToast")
+    local noticeCard = ui.noticeToast:WaitForChild("Card")
+    ui.noticeLabel  = noticeCard:WaitForChild("Label")
+    ui.noticeStroke = noticeCard:FindFirstChildOfClass("UIStroke")
 end
 
 -- ─────────────────────────────────────────
 -- PUBLIC API
 -- ─────────────────────────────────────────
 
--- Initializes UIService by collecting UI references and connecting events
--- Called once by Main.client.lua at startup
 function UIService.init()
     collectUIReferences()
+    ScreenManager.register("MachinePanel", ui.machinePanel)
+    ui.statsCloseButton.Activated:Connect(function()
+        ScreenManager.close("MachinePanel")
+    end)
     connectEvents()
-    hideAllScreens()
-
-    -- Show waiting screen as the default starting state
-    if ui.waitingScreen then
-        ui.waitingScreen.Enabled = true
-    end
+    showIdleStatus()
 end
 
--- Shows the StatsPanel populated with machine info and upgrade options
--- isUpgraded: true hides buttons and shows status label instead
--- Returns button references so PadController can connect upgrade logic
-function UIService.showStatsPanel(
-    machineType   : string,
-    isUpgraded    : boolean,
-    lockedBranch   : string?
-)
+-- Shows the machine panel with its upgrade options.
+-- isUpgraded: true hides the buttons and shows a status line instead.
+-- PadController connects the buttons (see getStatsPanelButtons).
+function UIService.showStatsPanel(machineType : string, isUpgraded : boolean, lockedBranch : string?)
     local upgradeConfig = UpgradeConfig[machineType]
-
-    ui.statsMachineTypeLabel.Text = machineType
+    ui.statsMachineTypeLabel.Text = string.upper(machineType)
 
     if isUpgraded then
-        ui.statsUpgradeBranchA.Visible      = false
-        ui.statsUpgradeBranchB.Visible      = false
-        ui.statsUpgradeStatusLabel.Visible  = true
-        ui.statsUpgradeStatusLabel.Text     = "Already upgraded"
+        ui.statsUpgradeBranchA.Visible = false
+        ui.statsUpgradeBranchB.Visible = false
+        ui.statsUpgradeStatusLabel.Visible = true
+        ui.statsUpgradeStatusLabel.Text = "UPGRADED"
     else
-        ui.statsUpgradeStatusLabel.Visible  = false
-
+        ui.statsUpgradeStatusLabel.Visible = false
         local showA = not lockedBranch or lockedBranch == "A"
         local showB = not lockedBranch or lockedBranch == "B"
-
         ui.statsUpgradeBranchA.Visible = showA
         ui.statsUpgradeBranchB.Visible = showB
 
         if upgradeConfig then
-            if showA then
-                ui.statsUpgradeBranchA.Text = upgradeConfig.A.name
-                    .. "\n" .. upgradeConfig.A.description
-                    .. "\nCost: $" .. upgradeConfig.cost
-            end
-            if showB then
-                ui.statsUpgradeBranchB.Text = upgradeConfig.B.name
-                    .. "\n" .. upgradeConfig.B.description
-                    .. "\nCost: $" .. upgradeConfig.cost
+            for branch, button in pairs({ A = ui.statsUpgradeBranchA, B = ui.statsUpgradeBranchB }) do
+                local def = upgradeConfig[branch]
+                button.Text = def.name .. "\n" .. def.description .. "\n" .. formatMoney(upgradeConfig.cost)
             end
         end
     end
 
-    ui.statsPanel.Visible = true
+    ScreenManager.open("MachinePanel")
 end
 
--- Hides the StatsPanel
 function UIService.hideStatsPanel()
-    if ui.statsPanel then
-        ui.statsPanel.Visible = false
-    end
+    ScreenManager.close("MachinePanel")
 end
 
--- Returns upgrade buttons so PadController can connect them
+-- The panel's buttons, so PadController can connect upgrade requests
 function UIService.getStatsPanelButtons()
     return {
         branchA = ui.statsUpgradeBranchA,
