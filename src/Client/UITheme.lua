@@ -46,14 +46,14 @@ UITheme.FONTS = {
 UITheme.LAYER = {
     hud         = 2,    -- money, leaderboard, lobby status
     badge       = 3,
-    toast       = 6,
     ending      = 8,    -- end-of-match screen
     modal       = 10,   -- popup windows (one at a time)
+    toast       = 11,   -- notifications answer what you just did, so above windows
     celebration = 12,   -- level-up
 }
 
 UITheme.MARGIN = 12            -- gap from screen edges
-UITheme.PANEL_TRANSPARENCY = 0.12
+UITheme.PANEL_TRANSPARENCY = 0.04   -- near solid: bright world signs must not show through text
 
 local COLORS = UITheme.COLORS
 
