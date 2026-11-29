@@ -1,5 +1,5 @@
 -- PadController.lua
--- Replaces ShopController and UpgradeController entirely
+-- Handles buying and upgrading machines through world prompts
 -- Owns: ProximityPrompt connections on pads and machines
 --       StatsPanel open/close logic
 --       Fires MachineEvent(BUILD), MachineEvent(UPGRADE), MachineEvent(SERVICE)
