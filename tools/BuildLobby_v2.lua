@@ -212,21 +212,62 @@ local function smokeOn(parent, name, u, v, y0, size, opacity)
     return p
 end
 
-local function signText(part, face, text, textColor, bgColor, canvasW, canvasH)
+-- One sign style for the whole lobby, matching the screen UI (UITheme):
+-- a dark plate with an accent border, a condensed Oswald title and an
+-- optional smaller subtitle line. LightInfluence 0 makes the text glow
+-- instead of being shaded, so signs stay readable in the dusk fog.
+local SIGN_FONT_TITLE    = Enum.Font.Oswald
+local SIGN_FONT_SUBTITLE = Enum.Font.GothamMedium
+
+local function signText(part, face, text, textColor, bgColor, canvasW, canvasH, subtitle)
     local g = Instance.new("SurfaceGui")
     g.Face = face
     g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
     g.CanvasSize = Vector2.new(canvasW, canvasH)
+    g.LightInfluence = 0
+    g.Brightness = 1.4
     g.Parent = part
-    local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(1, 0, 1, 0)
-    l.BackgroundColor3 = bgColor
-    l.BorderSizePixel = 0
-    l.TextColor3 = textColor
-    l.TextScaled = true
-    l.Font = Enum.Font.GothamBold
-    l.Text = text
-    l.Parent = g
+
+    local plate = Instance.new("Frame")
+    plate.Name = "Plate"
+    plate.Size = UDim2.new(1, 0, 1, 0)
+    plate.BackgroundColor3 = bgColor
+    plate.BorderSizePixel = 0
+    plate.Parent = g
+    -- accent border, thickness relative to the sign's short side
+    local edge = Instance.new("UIStroke")
+    edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    edge.Color = textColor:Lerp(bgColor, 0.35)
+    edge.Thickness = math.max(4, math.floor(math.min(canvasW, canvasH) * 0.035))
+    edge.Parent = plate
+    local pad = Instance.new("UIPadding")
+    local padX, padY = math.floor(canvasW * 0.05), math.floor(canvasH * 0.1)
+    pad.PaddingLeft, pad.PaddingRight = UDim.new(0, padX), UDim.new(0, padX)
+    pad.PaddingTop, pad.PaddingBottom = UDim.new(0, padY), UDim.new(0, padY)
+    pad.Parent = plate
+
+    local title = Instance.new("TextLabel")
+    title.Name = "Title"
+    title.BackgroundTransparency = 1
+    title.Size = UDim2.new(1, 0, subtitle and 0.64 or 1, 0)
+    title.TextColor3 = textColor
+    title.TextScaled = true
+    title.Font = SIGN_FONT_TITLE
+    title.Text = text
+    title.Parent = plate
+
+    if subtitle then
+        local sub = Instance.new("TextLabel")
+        sub.Name = "Subtitle"
+        sub.BackgroundTransparency = 1
+        sub.Position = UDim2.new(0, 0, 0.7, 0)
+        sub.Size = UDim2.new(1, 0, 0.3, 0)
+        sub.TextColor3 = textColor:Lerp(Color3.new(1, 1, 1), 0.55)
+        sub.TextScaled = true
+        sub.Font = SIGN_FONT_SUBTITLE
+        sub.Text = subtitle
+        sub.Parent = plate
+    end
     return g
 end
 
@@ -525,9 +566,14 @@ local function buildArches(parent)
         for k = -4, 4 do
             noCollide(box(arch, "Strut", u, k * 2.5, 13.2, 0.6, 2, 0.6, C.rustDark, Enum.Material.Metal))
         end
-        local sign = noCollide(box(arch, "ExitSign", u, 0, 11.2, 0.4, 1.2, 10, C.soot, Enum.Material.Metal))
-        signText(sign, Enum.NormalId.Left, "OPEN CITY", C.warm, Color3.fromRGB(24, 24, 28), 800, 120)
-        signText(sign, Enum.NormalId.Right, "OPEN CITY", C.warm, Color3.fromRGB(24, 24, 28), 800, 120)
+        -- west arch leads to the match field, east arch to the open city
+        local title, subtitle = "OPEN CITY", "Explore at your own risk"
+        if su < 0 then
+            title, subtitle = "THE FIELD", "Watch live matches"
+        end
+        local sign = noCollide(box(arch, "ExitSign", u, 0, 9.9, 0.4, 2.4, 10, C.soot, Enum.Material.Metal))   -- top at 12.3, under the low beam
+        signText(sign, Enum.NormalId.Left, title, C.warm, Color3.fromRGB(24, 24, 28), 1000, 240, subtitle)
+        signText(sign, Enum.NormalId.Right, title, C.warm, Color3.fromRGB(24, 24, 28), 1000, 240, subtitle)
     end
     return f
 end
@@ -681,8 +727,8 @@ local function buildQueueGate(parent)
     signText(header, Enum.NormalId.Left, "PLAY", C.green, bg, 1540, 360)
     signText(header, Enum.NormalId.Right, "PLAY", C.green, bg, 1540, 360)
     local sub = box(g, "SubHeader", QUEUE_U, QUEUE_V, 10.9, 0.6, 1.5, 13, C.soot, Enum.Material.Metal)
-    signText(sub, Enum.NormalId.Left, "JOIN MATCH QUEUE", Color3.fromRGB(200, 255, 220), bg, 1300, 150)
-    signText(sub, Enum.NormalId.Right, "JOIN MATCH QUEUE", Color3.fromRGB(200, 255, 220), bg, 1300, 150)
+    signText(sub, Enum.NormalId.Left, "STEP IN TO JOIN THE RACE", Color3.fromRGB(200, 255, 220), bg, 1300, 150)
+    signText(sub, Enum.NormalId.Right, "STEP IN TO JOIN THE RACE", Color3.fromRGB(200, 255, 220), bg, 1300, 150)
     local strip = noCollide(box(g, "NeonStrip", QUEUE_U, QUEUE_V, 16.3, 1, 0.35, 15.6, C.green, Enum.Material.Neon))
     addLight(strip, 30, 1.4, C.green)
 
@@ -728,9 +774,10 @@ local function kbox(parent, name, cf, x, y0, z, sx, sy, sz, color, mat)
 end
 
 -- A standalone kiosk: floor, walls, counter, roof, a big two-sided sign and a
--- glowing "stand here" circle in front. Unfinished features get a shutter.
+-- glowing "stand here" circle in front. Unfinished features get a shutter;
+-- shutterText is { title, subtitle } for its sign.
 -- Returns the model and the booth frame (used to place the KeyVendor).
-local function buildKiosk(parent, slots, name, pos, title, accent, live, shutterText)
+local function buildKiosk(parent, slots, name, pos, title, accent, live, shutterText, subtitle)
     local k = model(parent, name)
     local cf = kioskFrame(pos[1], pos[2])
     local W, D, F = KIOSK_W, KIOSK_D, KIOSK_FLOOR
@@ -751,13 +798,14 @@ local function buildKiosk(parent, slots, name, pos, title, accent, live, shutter
 
     -- sign on the roof, readable from the front and the back
     local sign = kbox(k, "Sign", cf, 0, F + 9.6, -1, W, 3.6, 0.6, C.soot, Enum.Material.Metal)
-    signText(sign, Enum.NormalId.Front, title, accent, signBg, 1200, 360)
-    signText(sign, Enum.NormalId.Back, title, accent, signBg, 1200, 360)
+    signText(sign, Enum.NormalId.Front, title, accent, signBg, 1200, 360, subtitle)
+    signText(sign, Enum.NormalId.Back, title, accent, signBg, 1200, 360, subtitle)
     addLight(sign, 26, 1.4, accent)
 
     if not live then
         local sh = kbox(k, "Shutter", cf, 0, F + 2.8, -D / 2 + 1.4, W - 1.2, 6.2, 0.3, C.shutter, Enum.Material.CorrodedMetal)
-        signText(sh, Enum.NormalId.Front, shutterText, Color3.fromRGB(220, 200, 150), Color3.fromRGB(70, 72, 78), 1080, 620)
+        local shutterTitle, shutterSub = shutterText[1], shutterText[2]
+        signText(sh, Enum.NormalId.Front, shutterTitle, Color3.fromRGB(220, 200, 150), Color3.fromRGB(70, 72, 78), 1080, 620, shutterSub)
         for r = 1, 4 do
             noCollide(kbox(k, "ShutterRib", cf, 0, F + 2.8 + r * 1.2, -D / 2 + 1.15, W - 1.2, 0.15, 0.12, C.darkMetal, Enum.Material.Metal))
         end
@@ -799,7 +847,7 @@ local function buildBoard(parent, name, u, title)
         box(m, "Post", u + du, v - 0.7, 0, 0.8, 12, 0.8, C.darkMetal, Enum.Material.Metal)
     end
     local board = box(parent, name, u, v, y0, 12, 7, 0.6, Color3.fromRGB(16, 20, 26), Enum.Material.Metal)
-    signText(board, Enum.NormalId.Back, title .. "\n(coming soon)", C.blue, Color3.fromRGB(12, 16, 22), 1200, 700)
+    signText(board, Enum.NormalId.Back, title, C.blue, Color3.fromRGB(12, 16, 22), 1200, 700, "Rankings open soon")
     addLight(board, 20, 1.0, C.blue)
     local function edge(du, dy, sx, sy)
         noCollide(box(m, "Frame", u + du, v + 0.1, y0 + dy, sx, sy, 0.8, C.blue, Enum.Material.Neon))
@@ -1087,11 +1135,15 @@ local function build()
     buildSpawnRing(ROOT)
 
     -- kiosks around the coil, one accent colour each
-    local _, keysCF = buildKiosk(ROOT, slots, "Keys", KIOSK_KEYS, "KEYS", C.purple, true, nil)
-    buildKiosk(ROOT, slots, "Roulette", KIOSK_ROULETTE, "LUCKY ROULETTE", C.gold, false, "ROULETTE\nCOMING SOON")
+    local _, keysCF = buildKiosk(ROOT, slots, "Keys", KIOSK_KEYS, "DISASTER KEYS", C.purple, true, nil,
+        "Unleash chaos on every plot")
+    buildKiosk(ROOT, slots, "Roulette", KIOSK_ROULETTE, "LUCKY ROULETTE", C.gold, false,
+        { "OPENING SOON", "Check back after a few matches" })
     -- the cosmetics kiosk sells statues for now; its slot keeps the Cosmetics name
-    local _, statueCF = buildKiosk(ROOT, slots, "Cosmetics", KIOSK_COSMETICS, "STATUES", C.pink, true, nil)
-    local _, dailyCF = buildKiosk(ROOT, slots, "Daily", KIOSK_DAILY, "DAILY REWARDS", C.warm, true, nil)
+    local _, statueCF = buildKiosk(ROOT, slots, "Cosmetics", KIOSK_COSMETICS, "STATUES", C.pink, true, nil,
+        "Stand tall on your plot")
+    local _, dailyCF = buildKiosk(ROOT, slots, "Daily", KIOSK_DAILY, "DAILY REWARDS", C.warm, true, nil,
+        "Free Scrap every day")
     buildHangout(ROOT)
 
     buildBoard(boards, "LeaderboardWins", BOARD_WINS_U, "TOP WINS")
