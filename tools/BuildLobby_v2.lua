@@ -831,6 +831,96 @@ local function buildKiosk(parent, slots, name, pos, title, accent, live, shutter
     return k, cf
 end
 
+-- Height above the floor of the tallest building wall under (u, v), or 0.
+-- Runs before ROOT is in the workspace, so it reads part bounds instead of raycasting.
+local function roofTopAt(u, v)
+    local x, z = CX + u, CZ + v
+    local top = 0
+    for _, p in ipairs(ROOT.Buildings:GetDescendants()) do
+        if p:IsA("BasePart") and p.Name == "Wall" then
+            local half = p.Size / 2
+            if math.abs(x - p.Position.X) <= half.X and math.abs(z - p.Position.Z) <= half.Z then
+                top = math.max(top, p.Position.Y + half.Y - FY)
+            end
+        end
+    end
+    return top
+end
+
+-- The game logo on a big rooftop billboard: two steel tube legs standing on
+-- the north building behind the hangout, with a catwalk and three lamps.
+-- Faces south (the Back face) towards the plaza. About 20 parts.
+local function buildRooftopBillboard(parent, cu)
+    local m = model(parent, "RooftopBillboard")
+    local W, H = 30, 15                 -- sign face size
+    local v = -NS_FRONT - 5             -- a few studs back from the roof edge; +v (south) faces the plaza
+    local legU = { cu - 10, cu + 10 }
+    local roofs = { roofTopAt(legU[1], v - 1.2), roofTopAt(legU[2], v - 1.2) }
+    local bottom = math.max(roofs[1], roofs[2]) + 6
+    local steel = Color3.fromRGB(70, 74, 82)
+
+    for i, lu in ipairs(legU) do
+        local legH = bottom + H - roofs[i]
+        cyl(m, "Leg", lu, v - 1.2, roofs[i], 1.6, legH, steel, Enum.Material.Metal)
+        cyl(m, "LegFoot", lu, v - 1.2, roofs[i], 3, 0.6, C.darkMetal, Enum.Material.Metal)
+        -- diagonal brace from the roof behind (north) up to the leg
+        local braceLen = math.sqrt(6 ^ 2 + (bottom - roofs[i]) ^ 2)
+        local mid = Vector3.new(CX + lu, FY + (roofs[i] + bottom) / 2, CZ + v - 4.2)
+        local tilt = math.atan2(6, bottom - roofs[i])
+        boxCF(m, "Brace", CFrame.new(mid) * CFrame.Angles(tilt, 0, 0),
+            Vector3.new(0.6, braceLen, 0.6), steel, Enum.Material.Metal)
+    end
+
+    -- cross beams behind the face
+    for _, dy in ipairs({ 2, H - 2 }) do
+        box(m, "CrossBeam", cu, v - 0.8, bottom + dy - 0.4, W - 2, 0.8, 0.8, steel, Enum.Material.Metal)
+    end
+
+    -- the sign face
+    local face = box(m, "Billboard", cu, v, bottom, W, H, 0.8, Color3.fromRGB(20, 20, 24), Enum.Material.Metal)
+    local g = Instance.new("SurfaceGui")
+    g.Face = Enum.NormalId.Back
+    g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+    g.CanvasSize = Vector2.new(1000, 500)
+    g.LightInfluence = 0
+    g.Parent = face
+    local plate = Instance.new("Frame")
+    plate.Name = "Plate"
+    plate.Size = UDim2.new(1, 0, 1, 0)
+    plate.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
+    plate.BorderSizePixel = 0
+    plate.Parent = g
+    local edge = Instance.new("UIStroke")
+    edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    edge.Color = Color3.fromRGB(214, 112, 52)
+    edge.Thickness = 10
+    edge.Parent = plate
+    if CONFIG.LOGO_IMAGE_ID ~= 0 then
+        local logo = Instance.new("ImageLabel")
+        logo.Name = "Logo"
+        logo.BackgroundTransparency = 1
+        logo.AnchorPoint = Vector2.new(0.5, 0.5)
+        logo.Position = UDim2.new(0.5, 0, 0.5, 0)
+        logo.Size = UDim2.new(0.98, 0, 0.98, 0)
+        logo.ScaleType = Enum.ScaleType.Fit
+        logo.Image = "rbxassetid://" .. CONFIG.LOGO_IMAGE_ID
+        logo.Parent = plate
+    else
+        signText(face, Enum.NormalId.Back, "FACTORY RUSH", Color3.fromRGB(214, 112, 52), Color3.fromRGB(14, 14, 18), 1000, 500)
+    end
+
+    -- catwalk with a rail under the face, and lamps on arms above it
+    box(m, "Catwalk", cu, v + 1.6, bottom - 0.4, W + 2, 0.3, 2.4, C.darkMetal, Enum.Material.DiamondPlate)
+    box(m, "CatwalkRail", cu, v + 2.7, bottom - 0.1, W + 2, 0.2, 0.2, steel, Enum.Material.Metal)
+    for k = -1, 1 do
+        local lu = cu + k * 10
+        box(m, "LampArm", lu, v + 1.6, bottom + H, 0.4, 0.4, 3.2, steel, Enum.Material.Metal)
+        local head = noCollide(box(m, "LampHead", lu, v + 2.8, bottom + H - 0.6, 1.4, 0.6, 1, C.lamp, Enum.Material.Neon))
+        addLight(head, 14, 1.2, C.lamp)
+    end
+    return face
+end
+
 local function buildHangout(parent)
     local h = model(parent, "Hangout")
     local cu, cv = HANGOUT_U, HANGOUT_V
@@ -840,39 +930,7 @@ local function buildHangout(parent)
     bench(h, cu, cv + 7, math.pi)
     bench(h, cu - 8, cv, math.pi / 2)
     bench(h, cu + 8, cv, -math.pi / 2)
-    -- billboard on the north building behind the hangout (faces south, the Back face)
-    local bb = box(h, "Billboard", cu, -NS_FRONT + 0.6, 8, 14, 8, 0.6, Color3.fromRGB(30, 26, 24), Enum.Material.Metal)
-    if CONFIG.LOGO_IMAGE_ID ~= 0 then
-        -- the game logo on a dark plate; glows like the other signs
-        local g = Instance.new("SurfaceGui")
-        g.Face = Enum.NormalId.Back
-        g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-        g.CanvasSize = Vector2.new(700, 400)
-        g.LightInfluence = 0
-        g.Parent = bb
-        local plate = Instance.new("Frame")
-        plate.Name = "Plate"
-        plate.Size = UDim2.new(1, 0, 1, 0)
-        plate.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
-        plate.BorderSizePixel = 0
-        plate.Parent = g
-        local edge = Instance.new("UIStroke")
-        edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        edge.Color = Color3.fromRGB(214, 112, 52)
-        edge.Thickness = 8
-        edge.Parent = plate
-        local logo = Instance.new("ImageLabel")
-        logo.Name = "Logo"
-        logo.BackgroundTransparency = 1
-        logo.AnchorPoint = Vector2.new(0.5, 0.5)
-        logo.Position = UDim2.new(0.5, 0, 0.5, 0)
-        logo.Size = UDim2.new(0.94, 0, 0.94, 0)
-        logo.ScaleType = Enum.ScaleType.Fit
-        logo.Image = "rbxassetid://" .. CONFIG.LOGO_IMAGE_ID
-        logo.Parent = plate
-    else
-        signText(bb, Enum.NormalId.Back, "FACTORY\nRUSH", Color3.fromRGB(214, 112, 52), Color3.fromRGB(30, 26, 24), 1400, 800)
-    end
+    buildRooftopBillboard(h, cu)
     return h
 end
 
