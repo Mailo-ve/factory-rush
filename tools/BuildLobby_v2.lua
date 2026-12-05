@@ -49,6 +49,8 @@ local CONFIG = {
     MOVE_PLACEHOLDERS = true,    -- Spawn / QueueArea / KeyVendor
     SKYLINE = true,              -- distant towers, gas holder and rail bridge
     ONLY_CLEAR = false,          -- true = just delete what was built, build nothing
+    -- transparent game logo (an Image id, not the Decal id; 0 = text sign instead)
+    LOGO_IMAGE_ID = 79049970256611,
 }
 
 local CX, CZ, FY = CONFIG.CENTER_X, CONFIG.CENTER_Z, CONFIG.FLOOR_Y
@@ -840,7 +842,37 @@ local function buildHangout(parent)
     bench(h, cu + 8, cv, -math.pi / 2)
     -- billboard on the north building behind the hangout (faces south, the Back face)
     local bb = box(h, "Billboard", cu, -NS_FRONT + 0.6, 8, 14, 8, 0.6, Color3.fromRGB(30, 26, 24), Enum.Material.Metal)
-    signText(bb, Enum.NormalId.Back, "FACTORY\nRUSH", Color3.fromRGB(214, 112, 52), Color3.fromRGB(30, 26, 24), 1400, 800)
+    if CONFIG.LOGO_IMAGE_ID ~= 0 then
+        -- the game logo on a dark plate; glows like the other signs
+        local g = Instance.new("SurfaceGui")
+        g.Face = Enum.NormalId.Back
+        g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+        g.CanvasSize = Vector2.new(700, 400)
+        g.LightInfluence = 0
+        g.Parent = bb
+        local plate = Instance.new("Frame")
+        plate.Name = "Plate"
+        plate.Size = UDim2.new(1, 0, 1, 0)
+        plate.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
+        plate.BorderSizePixel = 0
+        plate.Parent = g
+        local edge = Instance.new("UIStroke")
+        edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        edge.Color = Color3.fromRGB(214, 112, 52)
+        edge.Thickness = 8
+        edge.Parent = plate
+        local logo = Instance.new("ImageLabel")
+        logo.Name = "Logo"
+        logo.BackgroundTransparency = 1
+        logo.AnchorPoint = Vector2.new(0.5, 0.5)
+        logo.Position = UDim2.new(0.5, 0, 0.5, 0)
+        logo.Size = UDim2.new(0.94, 0, 0.94, 0)
+        logo.ScaleType = Enum.ScaleType.Fit
+        logo.Image = "rbxassetid://" .. CONFIG.LOGO_IMAGE_ID
+        logo.Parent = plate
+    else
+        signText(bb, Enum.NormalId.Back, "FACTORY\nRUSH", Color3.fromRGB(214, 112, 52), Color3.fromRGB(30, 26, 24), 1400, 800)
+    end
     return h
 end
 
