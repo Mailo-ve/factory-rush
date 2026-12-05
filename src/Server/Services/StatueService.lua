@@ -23,6 +23,7 @@ local CurrencyService     = require(ServerScriptService.Server.Services.Currency
 local ParticipantService  = require(ServerScriptService.Server.Services.ParticipantService)
 local StatueSpawnService  = require(ServerScriptService.Server.Services.StatueSpawnService)
 local NotificationService = require(ServerScriptService.Server.Services.NotificationService)
+local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
 
 -- MachineService reads multipliers from this module, so requiring it at
 -- the top would be circular
@@ -97,6 +98,7 @@ function StatueService.buy(player : Player, statueId : string) : (boolean, strin
 
     data.statues.owned[statueId] = true
     PlayerDataService.save(player)
+    AnalyticsLogger.scrapSpent(player, def.cost, statueId)
     return true, nil
 end
 

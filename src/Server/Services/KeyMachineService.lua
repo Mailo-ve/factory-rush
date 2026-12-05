@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local PlotConfig  = require(ReplicatedStorage.Shared.Config.PlotConfig)
+local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
 
 local function getInventoryService()
     return require(ServerScriptService.Server.Services.InventoryService)
@@ -112,7 +113,9 @@ local function onTriggered(triggeringPlayer : Player, owner : Player)
     -- then refund if the effect couldn't actually happen
     if not Inventory.consumeItem(owner, itemName) then return end
 
-    if not handler(effect) then
+    if handler(effect) then
+        AnalyticsLogger.keyUsed(owner, effect.type)
+    else
         Inventory.grantItem(owner, itemName, 1)
         Notify.notify(owner, "The key machine isn't responding right now.", "error")
     end

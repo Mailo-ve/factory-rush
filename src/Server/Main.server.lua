@@ -30,6 +30,7 @@ local StatueEventHandler    = require(ServerScriptService.Server.Network.StatueE
 local StatueService         = require(ServerScriptService.Server.Services.StatueService)
 local ProgressionService    = require(ServerScriptService.Server.Services.ProgressionService)
 local LeaderboardService    = require(ServerScriptService.Server.Services.LeaderboardService)
+local AnalyticsLogger       = require(ServerScriptService.Server.Services.AnalyticsLogger)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -49,6 +50,7 @@ EconomyEventHandler.init()
 -- Player data and purchases first — anything that reacts to a player
 -- joining can then rely on their data being loaded (or loading)
 PlayerDataService.init()
+AnalyticsLogger.init()
 PurchaseService.init()
 KeyMachineService.init()
 ShopService.init()

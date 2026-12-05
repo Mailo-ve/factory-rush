@@ -33,6 +33,7 @@ local EventManager          = require(ServerScriptService.Server.Managers.EventM
 local ParticipantService    = require(ServerScriptService.Server.Services.ParticipantService)
 local BotManager            = require(ServerScriptService.Server.Managers.BotManager)
 local StatueService         = require(ServerScriptService.Server.Services.StatueService)
+local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
 
 local MatchManager = {}
 
@@ -159,6 +160,7 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
         data.savedWins = (data.savedWins or 0) + 1
         if data.savedWins % 5 == 0 then
             getInventoryService().grantItem(player, "DisasterKey", 1)
+            AnalyticsLogger.itemGained(player, "DisasterKey", 1, Enum.AnalyticsEconomyTransactionType.Gameplay.Name, "WinMilestone")
         end
     end
 
@@ -167,8 +169,14 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
         local base   = isWinner and MatchConfig.SCRAP_FOR_WINNING or MatchConfig.SCRAP_FOR_FINISHING
         local amount = math.floor(base * StatueService.getLockedMultiplier(player, "scrapMatchMultiplier"))
         getCurrencyService().add(player, DailyRewardConfig.CURRENCY_ID, amount)
+        AnalyticsLogger.scrapGained(player, amount, Enum.AnalyticsEconomyTransactionType.Gameplay.Name,
+            isWinner and "MatchWin" or "MatchFinish")
         getNotificationService().notify(player, "+" .. amount .. " " .. DailyRewardConfig.CURRENCY_NAME
             .. (isWinner and " for winning" or " for finishing the match"), "info", 5)
+    end
+
+    if finished then
+        AnalyticsLogger.matchFinished(player, isWinner)
     end
 
     -- XP reads their machines, so this runs before MachineService.removePlayer
@@ -314,6 +322,7 @@ local function startMatch(players : {Player})
 
     MatchStatsService.begin(players)   -- every economy exists by now
     getProgressionService().beginMatch(players)   -- starts the minutes-played clock
+    AnalyticsLogger.matchStarted(players)
     for _, player in ipairs(players) do
         OverdriveService.sendState(player)   -- level 0 and the first price (bots are skipped)
     end

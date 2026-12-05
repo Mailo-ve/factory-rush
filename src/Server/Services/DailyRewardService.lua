@@ -22,6 +22,7 @@ local CurrencyService   = require(ServerScriptService.Server.Services.CurrencySe
 local InventoryService  = require(ServerScriptService.Server.Services.InventoryService)
 local StatueService     = require(ServerScriptService.Server.Services.StatueService)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
+local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
 
 -- lazy: ProgressionService requires MachineService, which this file has
 -- no reason to load at boot
@@ -112,9 +113,12 @@ function DailyRewardService.claim(player : Player) : (boolean, string?)
     local reward = DailyRewardConfig.REWARDS[getRewardIndex(streak)]
     local scrap  = math.floor(reward.scrap * StatueService.getEquippedMultiplier(player, "scrapDailyMultiplier"))
     CurrencyService.add(player, DailyRewardConfig.CURRENCY_ID, scrap)
+    AnalyticsLogger.scrapGained(player, scrap, Enum.AnalyticsEconomyTransactionType.TimedReward.Name, "DailyReward")
     getProgressionService().grantBonus(player, ProgressionConfig.XP_FOR_DAILY_CLAIM, "Daily reward")
     if reward.item and ItemConfig[reward.item] then
         InventoryService.grantItem(player, reward.item, reward.itemAmount or 1)
+        AnalyticsLogger.itemGained(player, reward.item, reward.itemAmount or 1,
+            Enum.AnalyticsEconomyTransactionType.TimedReward.Name, "DailyReward")
     else
         PlayerDataService.save(player)
     end

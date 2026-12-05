@@ -11,6 +11,7 @@ local ServerScriptService  = game:GetService("ServerScriptService")
 local Players                = game:GetService("Players")
 
 local ProductConfig = require(ReplicatedStorage.Shared.Config.ProductConfig)
+local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
 
 local function getPlayerDataService()
     return require(ServerScriptService.Server.Services.PlayerDataService)
@@ -88,6 +89,8 @@ local function processReceipt(receiptInfo)
     data.grantedPurchaseIds[purchaseId] = true
 
     getInventoryService().grantItem(player, product.grantValue, product.grantAmount)
+    AnalyticsLogger.itemGained(player, product.grantValue, product.grantAmount or 1,
+        Enum.AnalyticsEconomyTransactionType.IAP.Name, product.name)
     getNotificationService().notify(player, product.name .. " added to your inventory!", "info")
 
     return confirmSaved()

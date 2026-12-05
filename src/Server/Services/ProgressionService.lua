@@ -23,6 +23,7 @@ local PlayerDataService  = require(ServerScriptService.Server.Services.PlayerDat
 local CurrencyService    = require(ServerScriptService.Server.Services.CurrencyService)
 local InventoryService   = require(ServerScriptService.Server.Services.InventoryService)
 local ParticipantService = require(ServerScriptService.Server.Services.ParticipantService)
+local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
 
 -- lazy: MachineService sits in the match dependency chain
 local function getMachineService()
@@ -64,9 +65,11 @@ end
 local REWARD_GRANTERS = {
     scrap = function(player, reward)
         CurrencyService.add(player, DailyRewardConfig.CURRENCY_ID, reward.amount)
+        AnalyticsLogger.scrapGained(player, reward.amount, Enum.AnalyticsEconomyTransactionType.Gameplay.Name, "LevelUp")
     end,
     item = function(player, reward)
         InventoryService.grantItem(player, reward.item, reward.amount)
+        AnalyticsLogger.itemGained(player, reward.item, reward.amount, Enum.AnalyticsEconomyTransactionType.Gameplay.Name, "LevelUp")
     end,
 }
 
