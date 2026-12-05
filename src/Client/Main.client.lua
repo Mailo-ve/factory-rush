@@ -29,6 +29,8 @@ local SafeZoneController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.SafeZoneController)
 local NameplateController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.NameplateController)
+local GuideController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.GuideController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -52,3 +54,5 @@ ProgressionController.init()
 NameplateController.init()
 
 SafeZoneController.init()
+
+GuideController.init()

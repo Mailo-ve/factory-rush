@@ -44,6 +44,9 @@ local TEMPLATE = {
     -- match money earned across every match (spending does not subtract);
     -- ranked on the TOP EARNERS lobby board
     lifetimeEarned     = 0,
+    -- first-match guide. completed: finished it (or a player from before it
+    -- existed); veteranChecked: that one-time check already ran (GuideService)
+    guide              = { completed = false, veteranChecked = false },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)

@@ -29,7 +29,7 @@ end
 local shared        = ensureFolder(ReplicatedStorage, "Shared")
 local remoteEvents  = ensureFolder(shared, "RemoteEvents")
 
--- Create all four RemoteEvents
+-- Create every RemoteEvent
 ensureRemoteEvent(remoteEvents, "MachineEvent")
 ensureRemoteEvent(remoteEvents, "EconomyEvent")
 ensureRemoteEvent(remoteEvents, "MatchEvent")
@@ -39,6 +39,7 @@ ensureRemoteEvent(remoteEvents, "NotifyEvent")
 ensureRemoteEvent(remoteEvents, "DailyRewardEvent")
 ensureRemoteEvent(remoteEvents, "StatueEvent")
 ensureRemoteEvent(remoteEvents, "ProgressionEvent")
+ensureRemoteEvent(remoteEvents, "GuideEvent")
 
 print("RemoteEventSetup: all RemoteEvents ready")
 
