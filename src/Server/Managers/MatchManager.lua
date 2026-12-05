@@ -34,6 +34,7 @@ local ParticipantService    = require(ServerScriptService.Server.Services.Partic
 local BotManager            = require(ServerScriptService.Server.Managers.BotManager)
 local StatueService         = require(ServerScriptService.Server.Services.StatueService)
 local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
+local PlayerMilestones = require(ServerScriptService.Server.Services.PlayerMilestones)
 
 local MatchManager = {}
 
@@ -176,7 +177,7 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
     end
 
     if finished then
-        AnalyticsLogger.matchFinished(player, isWinner)
+        PlayerMilestones.fire("matchFinished", player, { isWinner = isWinner })
     end
 
     -- XP reads their machines, so this runs before MachineService.removePlayer
@@ -322,7 +323,9 @@ local function startMatch(players : {Player})
 
     MatchStatsService.begin(players)   -- every economy exists by now
     getProgressionService().beginMatch(players)   -- starts the minutes-played clock
-    AnalyticsLogger.matchStarted(players)
+    for _, player in ipairs(players) do
+        PlayerMilestones.fire("matchStarted", player)
+    end
     for _, player in ipairs(players) do
         OverdriveService.sendState(player)   -- level 0 and the first price (bots are skipped)
     end

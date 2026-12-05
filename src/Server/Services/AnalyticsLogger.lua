@@ -1,8 +1,8 @@
 -- AnalyticsLogger.lua
 -- Owns: every call to Roblox's AnalyticsService, so event names, step
 --       numbers and currency names are defined once
--- Exposes: init, queued, matchStarted, machineBought, machineUpgraded,
---          matchFinished, scrapGained, scrapSpent, itemGained, keyUsed
+-- Exposes: init, scrapGained, scrapSpent, itemGained, keyUsed
+--          (progress steps come in through PlayerMilestones, not direct calls)
 -- Does not: change gameplay or saved data. Callers log only after the
 --           action actually succeeded (a failed purchase is not logged).
 --
@@ -26,6 +26,7 @@ local RunService       = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ParticipantService = require(ServerScriptService.Server.Services.ParticipantService)
+local PlayerMilestones   = require(ServerScriptService.Server.Services.PlayerMilestones)
 local DailyRewardConfig  = require(ReplicatedStorage.Shared.Config.DailyRewardConfig)  -- Scrap's saved id
 
 local function getCurrencyService()
@@ -122,54 +123,48 @@ local function economy(player : Player, flow, currency : string, amount : number
 end
 
 -- ─────────────────────────────────────────
--- PROGRESS EVENTS
+-- PROGRESS EVENTS (one handler per PlayerMilestones name; see init)
 -- ─────────────────────────────────────────
 
-function AnalyticsLogger.queued(player : Player)
-    if not isRealPlayer(player) then return end
-    onboardingStep(player, ONBOARDING.QUEUED)
-end
+local MILESTONE_HANDLERS = {
+    queued = function(player)
+        onboardingStep(player, ONBOARDING.QUEUED)
+    end,
 
--- participants: everyone in the match (bots are skipped)
-function AnalyticsLogger.matchStarted(participants)
-    local matchId = HttpService:GenerateGUID(false)
-    for _, player in ipairs(participants) do
-        if isRealPlayer(player) then
-            local s = stateOf(player)
-            s.matchId = matchId
-            s.matchSteps = {}
-            s.matchesStarted += 1
-            onboardingStep(player, ONBOARDING.MATCH_STARTED)
-            if s.matchesStarted >= 2 then
-                onboardingStep(player, ONBOARDING.SECOND_MATCH)
-            end
-            matchStep(player, MATCH.STARTED)
+    matchStarted = function(player)
+        local s = stateOf(player)
+        -- the funnel session id only has to be unique per player, so each
+        -- player gets their own id for this match
+        s.matchId = HttpService:GenerateGUID(false)
+        s.matchSteps = {}
+        s.matchesStarted += 1
+        onboardingStep(player, ONBOARDING.MATCH_STARTED)
+        if s.matchesStarted >= 2 then
+            onboardingStep(player, ONBOARDING.SECOND_MATCH)
         end
-    end
-end
+        matchStep(player, MATCH.STARTED)
+    end,
 
-function AnalyticsLogger.machineBought(player : Player)
-    if not isRealPlayer(player) then return end
-    onboardingStep(player, ONBOARDING.MACHINE_BOUGHT)
-    matchStep(player, MATCH.MACHINE_BOUGHT)
-end
+    machineBought = function(player)
+        onboardingStep(player, ONBOARDING.MACHINE_BOUGHT)
+        matchStep(player, MATCH.MACHINE_BOUGHT)
+    end,
 
-function AnalyticsLogger.machineUpgraded(player : Player)
-    if not isRealPlayer(player) then return end
-    onboardingStep(player, ONBOARDING.UPGRADED)
-    matchStep(player, MATCH.UPGRADED)
-end
+    machineUpgraded = function(player)
+        onboardingStep(player, ONBOARDING.UPGRADED)
+        matchStep(player, MATCH.UPGRADED)
+    end,
 
--- Only for players still in when the match ended (leavers just stop
--- progressing, which is what the funnel shows)
-function AnalyticsLogger.matchFinished(player : Player, isWinner : boolean)
-    if not isRealPlayer(player) then return end
-    onboardingStep(player, ONBOARDING.FINISHED)
-    matchStep(player, MATCH.FINISHED)
-    if isWinner then
-        matchStep(player, MATCH.WON)
-    end
-end
+    -- Only for players still in when the match ended (leavers just stop
+    -- progressing, which is what the funnel shows)
+    matchFinished = function(player, info)
+        onboardingStep(player, ONBOARDING.FINISHED)
+        matchStep(player, MATCH.FINISHED)
+        if info.isWinner then
+            matchStep(player, MATCH.WON)
+        end
+    end,
+}
 
 -- ─────────────────────────────────────────
 -- ECONOMY EVENTS (call after the change is applied)
@@ -207,6 +202,13 @@ end
 -- ─────────────────────────────────────────
 
 function AnalyticsLogger.init()
+    PlayerMilestones.connect(function(name, player, info)
+        local handler = MILESTONE_HANDLERS[name]
+        if handler and isRealPlayer(player) then
+            handler(player, info)
+        end
+    end)
+
     local function onPlayerAdded(player : Player)
         onboardingStep(player, ONBOARDING.JOINED)
     end

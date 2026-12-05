@@ -12,7 +12,7 @@ local MachineConfig     = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local UpgradeConfig     = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local PlotConfig        = require(ReplicatedStorage.Shared.Config.PlotConfig)
 local Machine           = require(ReplicatedStorage.Shared.Classes.Machine)
-local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
+local PlayerMilestones = require(ServerScriptService.Server.Services.PlayerMilestones)
 
 local function getEconomyService()
     return require(ServerScriptService.Server.Services.EconomyService)
@@ -170,7 +170,7 @@ function MachineService.purchaseMachine(
 
     EconomyService.deductMoney(player, cost)
     getMatchStatsService().recordPurchase(player, "machine", cost)
-    AnalyticsLogger.machineBought(player)
+    PlayerMilestones.fire("machineBought", player, { padId = padId, machineType = machineType })
     machine:addCopy()
 
     getPadService().occupyPad(player, padId, machineType)
@@ -239,7 +239,7 @@ function MachineService.purchaseUpgrade(
 
     EconomyService.deductMoney(player, cost)
     getMatchStatsService().recordPurchase(player, "upgrade", cost)
-    AnalyticsLogger.machineUpgraded(player)
+    PlayerMilestones.fire("machineUpgraded", player, { padId = padId, machineType = machineType })
     PadService.setPadUpgraded(player, padId)
     getMachineSpawnService().updateUpgraded(player, padId, machineType, branch)
     MachineService.recalculateIncome(player)

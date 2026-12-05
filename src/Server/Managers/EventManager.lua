@@ -25,6 +25,7 @@ local MatchEvent      = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
 
 -- Bot bodies only; this service requires nothing but config, so no cycle
 local BotAvatarService = require(ServerScriptService.Server.Services.BotAvatarService)
+local PlayerMilestones = require(ServerScriptService.Server.Services.PlayerMilestones)   -- requires nothing
 
 local function getPadService()
     return require(ServerScriptService.Server.Services.PadService)
@@ -408,6 +409,9 @@ local function announceAndActivate(event)
         description = event.description,
         countdown   = MatchConfig.EVENT_WARNING_DURATION,
     })
+    for _, player in ipairs(getMatchPlayers()) do
+        PlayerMilestones.fire("eventAnnounced", player, { eventName = event.name })
+    end
 
     local handler = EVENT_HANDLERS[event.id]
     if handler and handler.announce then

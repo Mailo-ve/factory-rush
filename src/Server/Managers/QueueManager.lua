@@ -14,7 +14,7 @@ local BotConfig    = require(ReplicatedStorage.Shared.Config.BotConfig)
 local QueueEvent   = ReplicatedStorage.Shared.RemoteEvents.QueueEvent
 
 local MatchManager -- assigned lazily in init() to avoid a circular require
-local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
+local PlayerMilestones = require(ServerScriptService.Server.Services.PlayerMilestones)
 
 local QueueManager = {}
 
@@ -126,7 +126,7 @@ function QueueManager.joinQueue(player : Player)
     end
 
     queuedPlayers[player.UserId] = player
-    AnalyticsLogger.queued(player)
+    PlayerMilestones.fire("queued", player)
 
     broadcastQueueStatus()
 
@@ -145,6 +145,7 @@ function QueueManager.leaveQueue(player : Player)
 
     queuedPlayers[player.UserId] = nil
     QueueEvent:FireClient(player, { action = "QUEUE_LEFT" })
+    PlayerMilestones.fire("leftQueue", player)
     broadcastQueueStatus()
 end
 
