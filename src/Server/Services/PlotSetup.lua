@@ -78,8 +78,6 @@ function PlotSetup.spawnPlot(player : Player, plotId : string) : Model?
         plotsFolder.Name = "Plots"
         plotsFolder.Parent = workspace
     end
-    plotModel.Parent = plotsFolder
-
     -- Position using PrimaryPart (Platform)
     local primaryPart = plotModel:FindFirstChild("Platform")
     if primaryPart then
@@ -99,6 +97,12 @@ function PlotSetup.spawnPlot(player : Player, plotId : string) : Model?
 
     -- Setup pad prompts
     setupPadPrompts(plotModel)
+
+    -- Parented last, so it replicates to clients in one piece, already
+    -- tagged and with its prompts. Parenting first let a client see the
+    -- plot before OwnerId or the prompts existed, and PadController then
+    -- never connected the pads (prompts visible, E did nothing).
+    plotModel.Parent = plotsFolder
 
     -- Store reference
     activePlots[plotId] = plotModel

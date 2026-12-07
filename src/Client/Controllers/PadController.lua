@@ -165,8 +165,19 @@ local function watchMachinePartForPrompt(machinePart : Instance, padId : string)
 end
 
 -- Connects ProximityPrompt on an empty pad for building
+-- Yields until the prompt arrives (it can replicate after the pad), so
+-- callers run it in its own thread
 local function connectPadPrompt(padPart : BasePart, machineType : string)
+    -- Watch for machine part being added to this pad
+    -- When it appears, connect its two prompts
+    padPart.ChildAdded:Connect(function(child)
+        if child:IsA("BasePart") or child:IsA("Model") then
+            watchMachinePartForPrompt(child, padPart.Name)
+        end
+    end)
+
     local prompt = padPart:FindFirstChildOfClass("ProximityPrompt")
+        or padPart:WaitForChild("ProximityPrompt", 10)
     if not prompt then
         warn("PadController: no ProximityPrompt on pad " .. padPart.Name)
         return
@@ -175,28 +186,29 @@ local function connectPadPrompt(padPart : BasePart, machineType : string)
     prompt.Triggered:Connect(function()
         requestBuild(machineType, padPart.Name)
     end)
-
-    -- Watch for machine part being added to this pad
-    -- When it appears, connect its two prompts
-    padPart.ChildAdded:Connect(function(child)
-        if child:IsA("BasePart") or child:IsA("Model") then
-            watchMachinePartForPrompt(child, padPart.Name)
-        end
-    end)
 end
 
--- Connects all pads on the player's plot
+-- Connects all pads on the player's plot, including pads that replicate
+-- in after this runs. connected stops a pad from being wired twice.
 local function connectPlotPads(plotModel : Model)
-    for _, part in ipairs(plotModel:GetDescendants()) do
-        if not part:IsA("BasePart") then continue end
+    local connected = {}
+
+    local function tryPad(part : Instance)
+        if not part:IsA("BasePart") or connected[part] then return end
 
         -- Extract machine type from pad name
         -- "HarvesterPad1" → "Harvester"
         local machineType = part.Name:match(PlotConfig.PAD_NAME_PATTERN)
         if machineType then
-            connectPadPrompt(part, machineType)
+            connected[part] = true
+            task.spawn(connectPadPrompt, part, machineType)
         end
     end
+
+    for _, part in ipairs(plotModel:GetDescendants()) do
+        tryPad(part)
+    end
+    plotModel.DescendantAdded:Connect(tryPad)
 end
 
 -- Searches the Plots folder for the model with OwnerId matching this player.
@@ -218,9 +230,10 @@ local function findPlayerPlot() : Model?
     local found = nil
     local conn
     conn = plotsFolder.ChildAdded:Connect(function(child)
-        task.wait()
         if child:IsA("Model") then
-            local ownerValue = child:FindFirstChild("OwnerId")
+            -- the tag can arrive a moment after the model; a single
+            -- frame's wait was not always enough
+            local ownerValue = child:WaitForChild("OwnerId", 10)
             if ownerValue and ownerValue.Value == tostring(player.UserId) then
                 found = child
                 conn:Disconnect()
