@@ -149,6 +149,17 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 6. Weekly rotating modifiers and seasonal events; game page icon, thumbnails and description.
 7. Balance pass (upgrade Branch A vs B) and a full end-to-end playtest of the whole loop.
 
+## Next up (agreed order, December 2026)
+1. **Sound and music**: lobby and match music, ambient city sound, sound effects for building,
+   upgrading, events, money and winning. Audio comes from the Creator Store (licensed for use).
+2. **Fill the map**: shrink the walkable area with a ring of tall ruined buildings plus invisible
+   walls, fill the space with city blocks in the lobby's style, a statue hall that shows every
+   statue, and hidden easter eggs (one-time rewards, saved per player).
+3. **Plot decor** cosmetics (roadmap 4.1).
+4. **Going public**: thumbnails, icon, description, content questionnaire, genre, devices,
+   Disaster Key icon and price, then switch the game to public.
+Keep playtesting full matches in between; the first-match guide and analytics need a real match.
+
 ## Bots (decided direction, details to be designed before building)
 - Two or three AI "players" with different strategies, used to fill a match when too few humans
   queue. They go through the same server systems as players (plots, economy, machines) so there is
