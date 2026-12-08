@@ -18,6 +18,7 @@ local ServerStorage      = game:GetService("ServerStorage")
 
 local PlotConfig        = require(ReplicatedStorage.Shared.Config.PlotConfig)
 local MaintenanceConfig = require(ReplicatedStorage.Shared.Config.MaintenanceConfig)
+local SoundPlayer       = require(ReplicatedStorage.Shared.Util.SoundPlayer)
 
 local MachineSpawnService = {}
 
@@ -136,6 +137,7 @@ function MachineSpawnService.spawnMachine(
     part.BottomSurface                = Enum.SurfaceType.Smooth
     positionOnPad(part, pad)
     part.Parent = pad
+    SoundPlayer.playAt("build", pad)
 
     data.parts[padId] = part
 end
@@ -239,6 +241,7 @@ function MachineSpawnService.setMachineActive(
     -- turns them on as needed once decay starts
     setEffectTierVisible(model, "Spark", false)
     setEffectTierVisible(model, "Damage", false)
+    SoundPlayer.playAt("machineReady", pad)
 
     data.parts[padId] = model
 end
@@ -255,6 +258,7 @@ function MachineSpawnService.updateUpgraded(
 
     local model = data.parts[padId]
     if not model or not model:IsA("Model") then return end
+    SoundPlayer.playAt("upgrade", model.PrimaryPart)
 
     local accentColor = ACCENT_COLORS[machineType]
     if accentColor then

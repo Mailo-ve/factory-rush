@@ -21,8 +21,7 @@ local COLORS, FONTS, LAYER = UITheme.COLORS, UITheme.FONTS, UITheme.LAYER
 
 local GuideController = {}
 
--- Level badge geometry (ProgressionController): top 8, height 64
-local BADGE_TOP, BADGE_HEIGHT, GAP = 8, 64, 8
+local STACK = UITheme.LEFT_STACK   -- the card sits under the badge and the music toggle
 local CARD_WIDTH = 280
 
 local card, titleLabel, bodyLabel
@@ -37,7 +36,7 @@ local showToken = 0      -- bumps on every change, so old timers do nothing
 local function buildCard()
     local gui = UITheme.screenGui(playerGui, "GuideCard", LAYER.hud, true)
 
-    card = UITheme.panel(gui, "Card", UDim2.new(0, UITheme.MARGIN, 0, BADGE_TOP + BADGE_HEIGHT + GAP), UDim2.new(0, CARD_WIDTH, 0, 0))
+    card = UITheme.panel(gui, "Card", UDim2.new(0, UITheme.MARGIN, 0, 0), UDim2.new(0, CARD_WIDTH, 0, 0))
     card.AutomaticSize = Enum.AutomaticSize.Y
     card.Visible = false
     UITheme.padding(card, 10)
@@ -47,7 +46,7 @@ local function buildCard()
     -- has to shrink with it or the card floats too low
     local scale = UITheme.autoScale(card, UITheme.HUD_DESIGN_WIDTH, UITheme.HUD_DESIGN_HEIGHT)
     local function place()
-        card.Position = UDim2.new(0, UITheme.MARGIN, 0, BADGE_TOP + (BADGE_HEIGHT + GAP) * scale.Scale)
+        card.Position = UDim2.new(0, UITheme.MARGIN, 0, STACK.top + (STACK.badgeHeight + STACK.gap + STACK.musicHeight + STACK.gap) * scale.Scale)
     end
     scale:GetPropertyChangedSignal("Scale"):Connect(place)
     place()

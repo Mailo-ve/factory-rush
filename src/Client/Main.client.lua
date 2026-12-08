@@ -31,6 +31,8 @@ local NameplateController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.NameplateController)
 local GuideController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.GuideController)
+local SoundController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.SoundController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -56,3 +58,5 @@ NameplateController.init()
 SafeZoneController.init()
 
 GuideController.init()
+
+SoundController.init()

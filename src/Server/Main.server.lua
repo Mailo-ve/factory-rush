@@ -32,6 +32,7 @@ local ProgressionService    = require(ServerScriptService.Server.Services.Progre
 local LeaderboardService    = require(ServerScriptService.Server.Services.LeaderboardService)
 local AnalyticsLogger       = require(ServerScriptService.Server.Services.AnalyticsLogger)
 local GuideService          = require(ServerScriptService.Server.Services.GuideService)
+local SettingsService       = require(ServerScriptService.Server.Services.SettingsService)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -62,6 +63,7 @@ StatueEventHandler.init()
 ProgressionService.init()
 LeaderboardService.init()
 GuideService.init()
+SettingsService.init()
 
 -- MatchManager last — starts listening for players joining
 -- By this point all listeners are connected and ready

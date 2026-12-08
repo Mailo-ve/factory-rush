@@ -5,7 +5,7 @@
 -- Tesla blue for XP and levels, matching the lobby's art direction.
 --
 -- Screen zones (so nothing overlaps):
---   top left      level badge (always)
+--   top left      level badge, music toggle, first-match guide card
 --   top center    lobby status (lobby) / money, Overdrive, event banner (match)
 --   top right     match leaderboard (match; the Roblox player list is hidden then)
 --   center        one popup window at a time (ScreenManager), or the end screen
@@ -53,6 +53,9 @@ UITheme.LAYER = {
 }
 
 UITheme.MARGIN = 12            -- gap from screen edges
+-- Top-left stack, top to bottom: level badge, music toggle, guide card.
+-- One place for the sizes, so each piece can sit right below the one above.
+UITheme.LEFT_STACK = { top = 8, badgeHeight = 64, gap = 8, musicHeight = 26 }
 UITheme.PANEL_TRANSPARENCY = 0.04   -- near solid: bright world signs must not show through text
 
 local COLORS = UITheme.COLORS

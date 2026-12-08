@@ -40,6 +40,7 @@ ensureRemoteEvent(remoteEvents, "DailyRewardEvent")
 ensureRemoteEvent(remoteEvents, "StatueEvent")
 ensureRemoteEvent(remoteEvents, "ProgressionEvent")
 ensureRemoteEvent(remoteEvents, "GuideEvent")
+ensureRemoteEvent(remoteEvents, "SettingsEvent")
 
 print("RemoteEventSetup: all RemoteEvents ready")
 
