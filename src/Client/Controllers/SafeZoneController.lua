@@ -13,8 +13,11 @@ local MatchEvent = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remote
 
 local SafeZoneController = {}
 
-local GREEN = Color3.fromRGB(60, 230, 90)
-local RED   = Color3.fromRGB(235, 50, 40)
+-- Blinks between a dark red and nearly invisible, so the zone pulses
+-- red instead of flipping colors
+local RED = Color3.fromRGB(170, 20, 20)
+local FILL_ON, FILL_OFF       = 0.6, 1
+local OUTLINE_ON, OUTLINE_OFF = 0, 0.85
 
 local highlight   = nil
 local blinkThread = nil
@@ -42,17 +45,16 @@ local function startBlinking(interval : number)
     highlight.Name                = "SafeZoneOutline"
     highlight.Adornee             = safeZone
     highlight.DepthMode           = Enum.HighlightDepthMode.AlwaysOnTop
-    highlight.FillTransparency    = 0.75
-    highlight.OutlineTransparency = 0
+    highlight.OutlineColor        = RED
+    highlight.FillColor           = RED
     highlight.Parent              = safeZone
 
     blinkThread = task.spawn(function()
-        local green = true
+        local on = true
         while true do
-            local color = green and GREEN or RED
-            highlight.OutlineColor = color
-            highlight.FillColor    = color
-            green = not green
+            highlight.FillTransparency    = on and FILL_ON or FILL_OFF
+            highlight.OutlineTransparency = on and OUTLINE_ON or OUTLINE_OFF
+            on = not on
             task.wait(interval)
         end
     end)
