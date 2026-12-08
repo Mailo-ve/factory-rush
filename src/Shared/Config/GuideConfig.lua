@@ -26,7 +26,7 @@ return {
         },
         UPGRADE = {
             title = "UPGRADE IT",
-            body  = "Your machine earns money every second. When you can afford it, press E on the machine and pick an upgrade.",
+            body  = "Your machine earns money every second. When you can afford it, press F on the machine to Inspect it and pick an upgrade.",
         },
         GOAL = {
             title = "RACE TO {win}",
