@@ -24,7 +24,9 @@ return {
     -- ── Pad naming convention ─────────────────────────────────────────────
     -- Server reads pad names from PlotTemplate using this pattern
     -- Extracts machine type prefix: "HarvesterPad1" → "Harvester"
-    PAD_NAME_PATTERN = "(%a+)Pad%d+",
+    -- ^ and $ make it match the whole name, so the machine built on a pad
+    -- ("HarvesterPad1_Machine") is not mistaken for a pad
+    PAD_NAME_PATTERN = "^(%a+)Pad%d+$",
 
     -- ── Pad counts per machine type ───────────────────────────────────────
     -- Must match the number of pads you place in PlotTemplate
