@@ -101,6 +101,10 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   Boards (`LeaderboardWins`, `LeaderboardMoney`), `Slots` (empty markers: `Slot_Keys`,
   `Slot_Cosmetics`, `Slot_Daily`, `Slot_Roulette`), plus buildings, Tesla coil, queue gate.
   The `Slot_Cosmetics` kiosk is live and sells statues (titled STATUES).
+- Field decor is generated the same way by `tools/BuildField.lua` into `workspace.FieldScenery`
+  (paving, walkways, junk piles, fire barrels, street lamps). It also restyles the material and
+  color of `Baseplate`, `SafeZone` and `PlotTemplate.Platform` (never their size or name).
+  Unused decor ideas are kept in `docs/FIELD_DECOR_IDEAS.md`.
 - The script deletes and rebuilds `LobbyScenery` and tagged Lighting objects each run. Tweak its
   CONFIG block and re-run for lobby changes instead of hand-editing generated parts, unless I ask.
 - Art direction: destroyed industrial city where people ran experiments and there is a war.
