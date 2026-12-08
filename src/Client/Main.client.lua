@@ -27,6 +27,8 @@ local ProgressionController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.ProgressionController)
 local SafeZoneController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.SafeZoneController)
+local LavaFloorController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.LavaFloorController)
 local NameplateController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.NameplateController)
 local GuideController = require(Players.LocalPlayer
@@ -56,6 +58,8 @@ ProgressionController.init()
 NameplateController.init()
 
 SafeZoneController.init()
+
+LavaFloorController.init()
 
 GuideController.init()
 
