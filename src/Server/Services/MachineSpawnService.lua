@@ -64,9 +64,13 @@ local ACCENT_COLORS = {
 
 -- Cheap machines are heard on their own plot only, expensive ones across
 -- the field, so the opening minute of building does not drown everything
-local function plotSound(name : string, machineType : string, part : BasePart?)
+local function machineTier(machineType : string) : number
     local def = MachineConfig[machineType]
-    local loud = def and def.tier >= SoundConfig.LOUD_MACHINE_TIER
+    return def and def.tier or 1
+end
+
+local function plotSound(name : string, machineType : string, part : BasePart?)
+    local loud = machineTier(machineType) >= SoundConfig.LOUD_MACHINE_TIER
     SoundPlayer.playAt(name, part,
         if loud then SoundConfig.WORLD_SOUND_MAX_DISTANCE else SoundConfig.NEAR_SOUND_MAX_DISTANCE)
 end
@@ -148,7 +152,9 @@ function MachineSpawnService.spawnMachine(
     part.BottomSurface                = Enum.SurfaceType.Smooth
     positionOnPad(part, pad)
     part.Parent = pad
-    plotSound("build", machineType, pad)
+    if machineTier(machineType) >= SoundConfig.BUILD_SOUND_MIN_TIER then
+        plotSound("build", machineType, pad)
+    end
 
     data.parts[padId] = part
 end

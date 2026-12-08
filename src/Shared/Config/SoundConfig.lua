@@ -3,7 +3,7 @@
 -- SoundPlayer (sound effects) and SoundController (music, ambience) read this
 --
 -- All ids are free Creator Store audio from licensed uploaders (Pro Sound
--- Effects, APM Music, DistroKid, Daily Sounds), which Roblox clears for use in any
+-- Effects, APM Music, DistroKid), which Roblox clears for use in any
 -- experience. To swap a sound, change its id here; nothing else changes.
 -- An id of 0 means "silent", so a slot can be left empty.
 
@@ -50,7 +50,7 @@ return {
         levelUp      = { id = 9048764753,  volume = 0.6 },                 -- bright orchestral hit (APM)
         reward       = { id = 9113728042,  volume = 0.6 },                 -- cash register: Scrap or rewards
         click        = { id = 88442833509532, volume = 0.35 },             -- every UI button
-        cashPickup   = { id = 138309872562566, volume = 0.6, world = true }, -- coin: a resource cache is collected
+        cashPickup   = { id = 9113849583,  volume = 0.6, world = true },   -- coins landing on concrete: a resource cache is collected
     },
 
     -- How far (studs) 3D sounds carry before going silent
@@ -62,4 +62,9 @@ return {
     -- expensive, so the whole field hears them.
     NEAR_SOUND_MAX_DISTANCE = 45,
     LOUD_MACHINE_TIER = 3,
+
+    -- Machines below this tier make no build sound at all (Harvesters are
+    -- bought five at a time in the first seconds). Their "ready" and
+    -- upgrade sounds still play.
+    BUILD_SOUND_MIN_TIER = 2,
 }
