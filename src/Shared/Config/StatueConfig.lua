@@ -68,6 +68,11 @@ return {
     -- Used when ServerStorage.StatueModels has no model for a statue yet
     PLACEHOLDER_SIZE = Vector3.new(4, 7, 4),
 
+    -- Statues on plots are scaled up by this much (models are about 5 wide
+    -- and 8 tall; the pedestal is 10 wide, so 1.8 still fits on it).
+    -- The shop preview frames itself, so it is not affected.
+    PLOT_SCALE = 1.8,
+
     -- Display order in the shop follows this list
     STATUES = {
         {

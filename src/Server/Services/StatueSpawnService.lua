@@ -189,6 +189,8 @@ function StatueSpawnService.spawn(plotModel : Model, def) : Model?
     local style = StatueModel.getStyle(def)
     local model = StatueModel.create(def)
     model.Name  = "Statue"
+    -- ScaleTo resizes every part, offset and effect in the model together
+    model:ScaleTo(StatueConfig.PLOT_SCALE)
 
     for _, part in ipairs(model:GetDescendants()) do
         if part:IsA("BasePart") then
