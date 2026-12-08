@@ -18,6 +18,8 @@ local ServerStorage      = game:GetService("ServerStorage")
 
 local PlotConfig        = require(ReplicatedStorage.Shared.Config.PlotConfig)
 local MaintenanceConfig = require(ReplicatedStorage.Shared.Config.MaintenanceConfig)
+local MachineConfig     = require(ReplicatedStorage.Shared.Config.MachineConfig)
+local SoundConfig       = require(ReplicatedStorage.Shared.Config.SoundConfig)
 local SoundPlayer       = require(ReplicatedStorage.Shared.Util.SoundPlayer)
 
 local MachineSpawnService = {}
@@ -59,6 +61,15 @@ local ACCENT_COLORS = {
 -- ─────────────────────────────────────────
 -- PRIVATE HELPERS
 -- ─────────────────────────────────────────
+
+-- Cheap machines are heard on their own plot only, expensive ones across
+-- the field, so the opening minute of building does not drown everything
+local function plotSound(name : string, machineType : string, part : BasePart?)
+    local def = MachineConfig[machineType]
+    local loud = def and def.tier >= SoundConfig.LOUD_MACHINE_TIER
+    SoundPlayer.playAt(name, part,
+        if loud then SoundConfig.WORLD_SOUND_MAX_DISTANCE else SoundConfig.NEAR_SOUND_MAX_DISTANCE)
+end
 
 local function getPadPart(userId : number, padId : string) : BasePart?
     local data = playerData[userId]
@@ -137,7 +148,7 @@ function MachineSpawnService.spawnMachine(
     part.BottomSurface                = Enum.SurfaceType.Smooth
     positionOnPad(part, pad)
     part.Parent = pad
-    SoundPlayer.playAt("build", pad)
+    plotSound("build", machineType, pad)
 
     data.parts[padId] = part
 end
@@ -241,7 +252,7 @@ function MachineSpawnService.setMachineActive(
     -- turns them on as needed once decay starts
     setEffectTierVisible(model, "Spark", false)
     setEffectTierVisible(model, "Damage", false)
-    SoundPlayer.playAt("machineReady", pad)
+    plotSound("machineReady", machineType, pad)
 
     data.parts[padId] = model
 end
@@ -258,7 +269,7 @@ function MachineSpawnService.updateUpgraded(
 
     local model = data.parts[padId]
     if not model or not model:IsA("Model") then return end
-    SoundPlayer.playAt("upgrade", model.PrimaryPart)
+    plotSound("upgrade", machineType, model.PrimaryPart)
 
     local accentColor = ACCENT_COLORS[machineType]
     if accentColor then

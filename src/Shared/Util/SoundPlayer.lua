@@ -41,13 +41,15 @@ local function playAndClean(sound : Sound)
     sound:Play()
 end
 
--- 3D: the sound comes from the part and fades with distance
-function SoundPlayer.playAt(name : string, part : BasePart?)
+-- 3D: the sound comes from the part and fades with distance.
+-- maxDistance (optional) is how far it carries; the default is the
+-- full WORLD_SOUND_MAX_DISTANCE.
+function SoundPlayer.playAt(name : string, part : BasePart?, maxDistance : number?)
     if not part then return end
     local sound = makeSound(name)
     if not sound then return end
     sound.RollOffMode = Enum.RollOffMode.InverseTapered
-    sound.RollOffMaxDistance = SoundConfig.WORLD_SOUND_MAX_DISTANCE
+    sound.RollOffMaxDistance = maxDistance or SoundConfig.WORLD_SOUND_MAX_DISTANCE
     sound.Parent = part
     playAndClean(sound)
 end

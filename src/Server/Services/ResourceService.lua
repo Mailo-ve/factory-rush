@@ -14,6 +14,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local ResourceConfig  = require(ReplicatedStorage.Shared.Config.ResourceConfig)
 local PlotConfig       = require(ReplicatedStorage.Shared.Config.PlotConfig)
+local SoundPlayer      = require(ReplicatedStorage.Shared.Util.SoundPlayer)
 
 local ModifierManager = require(ServerScriptService.Server.Managers.ModifierManager)
 
@@ -92,6 +93,9 @@ local function createNode(
         local StatueService = require(ServerScriptService.Server.Services.StatueService)
         getEconomyService().addMoney(player, math.floor(
             payout * StatueService.getMultiplier(player, "resourceMultiplier")))
+        -- played at the spawn point, not the node: a Sound dies with its
+        -- parent, and the node is destroyed right below
+        SoundPlayer.playAt("cashPickup", spawnPoint)
         onCollected(node)
         node:Destroy()
     end)
