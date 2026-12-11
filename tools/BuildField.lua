@@ -1,5 +1,6 @@
 -- BuildField.lua
--- Run once from the Studio command bar (or the MCP). Builds the match
+-- Run from the Studio command bar: require(game.ServerStorage.Generators.BuildField:Clone())
+-- Builds the match
 -- field's decoration into workspace.FieldScenery and restyles the floors.
 -- Safe to re-run: it deletes and rebuilds FieldScenery each time.
 --
@@ -438,3 +439,8 @@ for _, d in ipairs(root:GetDescendants()) do
     if d:IsA("BasePart") then count += 1 end
 end
 print("BuildField: built " .. count .. " parts in workspace.FieldScenery")
+
+-- Rojo syncs this file to ServerStorage.Generators as a ModuleScript, so it can be
+-- run from the command bar with: require(game.ServerStorage.Generators.BuildField:Clone())
+-- (Clone, because require caches a module and would not run it a second time.)
+return true

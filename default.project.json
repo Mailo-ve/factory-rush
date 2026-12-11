@@ -14,6 +14,16 @@
                 "$path": "src/Shared"
             }
         },
+        "ServerStorage": {
+            "$className": "ServerStorage",
+            "$ignoreUnknownInstances": true,
+            "Generators": {
+                "$className": "Folder",
+                "BuildMuseum": { "$path": "tools/BuildMuseum.lua" },
+                "BuildBounds": { "$path": "tools/BuildBounds.lua" },
+                "BuildField": { "$path": "tools/BuildField.lua" }
+            }
+        },
         "StarterPlayer": {
             "$className": "StarterPlayer",
             "StarterPlayerScripts": {
