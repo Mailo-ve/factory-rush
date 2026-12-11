@@ -11,7 +11,7 @@ return {
     -- player can read a rival's choice at a glance: warm A, cool B.
     -- A is the "more output" branch, B the "change how it works" branch.
     BRANCH_ACCENT = {
-        A = Color3.fromRGB(255, 165, 40),    -- amber
+        A = Color3.fromRGB(255, 105, 20),    -- deep orange (amber read too close to the yellow stock Harvester)
         B = Color3.fromRGB(60, 170, 255),    -- electric blue
     },
     UPGRADED_MATERIAL = Enum.Material.Neon,
