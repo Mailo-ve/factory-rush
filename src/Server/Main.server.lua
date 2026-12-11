@@ -34,6 +34,7 @@ local AnalyticsLogger       = require(ServerScriptService.Server.Services.Analyt
 local GuideService          = require(ServerScriptService.Server.Services.GuideService)
 local SettingsService       = require(ServerScriptService.Server.Services.SettingsService)
 local MuseumService         = require(ServerScriptService.Server.Services.MuseumService)
+local StatueHallService     = require(ServerScriptService.Server.Services.StatueHallService)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -66,6 +67,7 @@ LeaderboardService.init()
 GuideService.init()
 SettingsService.init()
 MuseumService.init()
+StatueHallService.init()      -- after StatueService (it reuses its shop prompt)
 
 -- MatchManager last — starts listening for players joining
 -- By this point all listeners are connected and ready

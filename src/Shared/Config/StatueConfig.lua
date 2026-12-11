@@ -73,6 +73,12 @@ return {
     -- The shop preview frames itself, so it is not affected.
     PLOT_SCALE = 1.8,
 
+    -- Statue Hall (tools/generators/BuildStatueHall.lua, StatueHallService):
+    -- every statue players can buy, on pedestals 6 wide, so a bit smaller
+    -- than on plots. The rarest statues stand on the raised dais.
+    HALL_SCALE = 1.4,
+    HALL_SHOP_TEXT = "Statue Shop",   -- prompt ObjectText on the hall counter
+
     -- Display order in the shop follows this list
     STATUES = {
         {
