@@ -15,27 +15,18 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local MachineConfig     = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local UpgradeConfig     = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local MachineLookConfig = require(ReplicatedStorage.Shared.Config.MachineLookConfig)
 local MachineLook       = require(ReplicatedStorage.Shared.Util.MachineLook)
 
+local SignPlate = require(ServerScriptService.Server.Util.SignPlate)
+
 local MuseumService = {}
 
--- ─────────────────────────────────────────
--- STYLE (visual only; matches the lobby signs)
--- ─────────────────────────────────────────
-
-local FONT_TITLE = Enum.Font.Oswald
-local FONT_BODY  = Enum.Font.GothamMedium
-
-local PLATE_COLOR = Color3.fromRGB(24, 24, 28)
-local TEXT_COLOR  = Color3.fromRGB(235, 228, 210)
-local SUB_COLOR   = Color3.fromRGB(170, 165, 150)
 local STOCK_COLOR = Color3.fromRGB(196, 120, 70)    -- rust, for the stock exhibit
-
-local PIXELS_PER_STUD = 60
 
 -- ─────────────────────────────────────────
 -- TEXT (built from config)
@@ -97,79 +88,6 @@ local function placardText(machineType : string, stage : string)
 end
 
 -- ─────────────────────────────────────────
--- GUI HELPERS
--- ─────────────────────────────────────────
-
-local function label(parent : Instance, name : string, text : string, font : Enum.Font,
-    color : Color3, y : number, height : number, maxSize : number) : TextLabel
-    local l = Instance.new("TextLabel")
-    l.Name = name
-    l.BackgroundTransparency = 1
-    l.Position = UDim2.fromScale(0, y)
-    l.Size = UDim2.fromScale(1, height)
-    l.Font = font
-    l.Text = text
-    l.TextColor3 = color
-    l.TextScaled = true
-    l.TextWrapped = true
-    l.Parent = parent
-    -- TextScaled, but never larger than maxSize, so short lines don't balloon
-    local cap = Instance.new("UITextSizeConstraint")
-    cap.MaxTextSize = maxSize
-    cap.Parent = l
-    return l
-end
-
--- A dark plate on the part's face, with an accent border.
--- LightInfluence 0 keeps it readable in the dusk fog (same as the lobby signs).
--- Face Back is the part's +Z side; BuildMuseum turns that side toward visitors.
-local function plate(part : BasePart, accent : Color3) : Frame
-    local old = part:FindFirstChild("MuseumText")
-    if old then old:Destroy() end
-
-    local gui = Instance.new("SurfaceGui")
-    gui.Name = "MuseumText"
-    gui.Face = Enum.NormalId.Back
-    gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-    gui.PixelsPerStud = PIXELS_PER_STUD
-    gui.LightInfluence = 0
-    gui.Brightness = 1.3
-    gui.Parent = part
-
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.fromScale(1, 1)
-    frame.BackgroundColor3 = PLATE_COLOR
-    frame.BorderSizePixel = 0
-    frame.Parent = gui
-
-    local stroke = Instance.new("UIStroke")
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke.Color = accent
-    stroke.Thickness = 6
-    stroke.Parent = frame
-
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft, pad.PaddingRight = UDim.new(0.05, 0), UDim.new(0.05, 0)
-    pad.PaddingTop, pad.PaddingBottom = UDim.new(0.07, 0), UDim.new(0.07, 0)
-    pad.Parent = frame
-    return frame
-end
-
-local function writePlacard(part : BasePart, t)
-    local f = plate(part, t.accent)
-    label(f, "Title",  t.title,  FONT_TITLE, t.accent,   0.00, 0.26, 60)
-    label(f, "Tag",    t.tag,    FONT_BODY,  SUB_COLOR,  0.27, 0.13, 22)
-    label(f, "Body",   t.body,   FONT_BODY,  TEXT_COLOR, 0.43, 0.38, 26)
-    label(f, "Footer", t.footer, FONT_BODY,  SUB_COLOR,  0.84, 0.16, 18)
-end
-
-local function writeSign(part : BasePart, title : string, subtitle : string, accent : Color3)
-    local f = plate(part, accent)
-    label(f, "Title",    title,    FONT_TITLE, accent,    0.00, 0.62, 90)
-    label(f, "Subtitle", subtitle, FONT_BODY,  SUB_COLOR, 0.66, 0.34, 30)
-end
-
--- ─────────────────────────────────────────
 -- EXHIBITS
 -- ─────────────────────────────────────────
 
@@ -221,7 +139,7 @@ local function setupExhibit(exhibit : Instance)
 
     local t = placardText(machineType, stage)
     local placard = exhibit:FindFirstChild("Placard")
-    if placard then writePlacard(placard, t) end
+    if placard then SignPlate.writePlacard(placard, t) end
 
     -- The thin strip around the plinth shows the stage color, like the machine
     local trim = exhibit:FindFirstChild("Trim")
@@ -252,11 +170,11 @@ function MuseumService.init()
             local machineType = child:GetAttribute("MachineType")
             local def = MachineConfig[machineType]
             if def then
-                writeSign(child, string.upper(machineType) .. " LINE",
-                    "TIER " .. def.tier .. "  |  STOCK, UPGRADE A, UPGRADE B", TEXT_COLOR)
+                SignPlate.writeSign(child, string.upper(machineType) .. " LINE",
+                    "TIER " .. def.tier .. "  |  STOCK, UPGRADE A, UPGRADE B", SignPlate.TEXT_COLOR)
             end
         elseif child.Name == "IntroSign" then
-            writeSign(child, "HOW MACHINES EVOLVE",
+            SignPlate.writeSign(child, "HOW MACHINES EVOLVE",
                 "Each machine type gets one upgrade per match: A or B. Choose well.",
                 STOCK_COLOR)
         end

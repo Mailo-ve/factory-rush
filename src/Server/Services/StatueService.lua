@@ -1,7 +1,7 @@
 -- StatueService.lua
 -- Owns: statue ownership and the equipped statue (saved data), and every
 --       rule about buying and equipping them
--- Exposes: getDef, getOwned, getEquipped, sendState, buy, equip,
+-- Exposes: getDef, getOwned, getEquipped, sendState, buy, equip, attachShopPrompt,
 --          lockForMatch, startReveals, stopReveals, getMultiplier,
 --          getLockedMultiplier, getEquippedMultiplier, release, releaseAll, init
 -- Saved data it uses: data.statues = { owned = {[id]: true}, equipped = id | false }
@@ -241,21 +241,15 @@ end
 -- INIT
 -- ─────────────────────────────────────────
 
--- Attaches the shop prompt to Lobby.StatueVendor
-function StatueService.init()
+-- Puts a prompt on host that opens the statue shop. Used by the lobby kiosk
+-- and by the Statue Hall counter (StatueHallService); both go through
+-- sendState, so buying still happens only through StatueEventHandler.
+function StatueService.attachShopPrompt(host : BasePart, objectText : string) : ProximityPrompt
     local PlotConfig = require(ReplicatedStorage.Shared.Config.PlotConfig)
-    local lobby  = workspace:FindFirstChild("Lobby")
-    local vendor = lobby and lobby:FindFirstChild(StatueConfig.VENDOR_PART)
-    local host   = vendor and (vendor:IsA("Model") and vendor.PrimaryPart or vendor)
-    if not (host and host:IsA("BasePart")) then
-        warn("StatueService: no " .. StatueConfig.VENDOR_PART .. " in Lobby; the statue shop cannot be opened")
-        return
-    end
-
     local prompt                 = Instance.new("ProximityPrompt")
     prompt.Name                  = "StatueShopPrompt"
     prompt.ActionText            = "Browse"
-    prompt.ObjectText            = "Statues"
+    prompt.ObjectText            = objectText
     prompt.KeyboardKeyCode       = Enum.KeyCode.E
     prompt.MaxActivationDistance = PlotConfig.PROMPT_DISTANCE
     prompt.HoldDuration          = PlotConfig.PROMPT_HOLD_DURATION
@@ -265,6 +259,19 @@ function StatueService.init()
     prompt.Triggered:Connect(function(player : Player)
         StatueService.sendState(player, true)
     end)
+    return prompt
+end
+
+-- Attaches the shop prompt to Lobby.StatueVendor
+function StatueService.init()
+    local lobby  = workspace:FindFirstChild("Lobby")
+    local vendor = lobby and lobby:FindFirstChild(StatueConfig.VENDOR_PART)
+    local host   = vendor and (vendor:IsA("Model") and vendor.PrimaryPart or vendor)
+    if not (host and host:IsA("BasePart")) then
+        warn("StatueService: no " .. StatueConfig.VENDOR_PART .. " in Lobby; the statue shop cannot be opened")
+        return
+    end
+    StatueService.attachShopPrompt(host, "Statues")
 end
 
 return StatueService
