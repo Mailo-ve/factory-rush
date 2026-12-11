@@ -21,6 +21,7 @@ local MaintenanceConfig = require(ReplicatedStorage.Shared.Config.MaintenanceCon
 local MachineConfig     = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local SoundConfig       = require(ReplicatedStorage.Shared.Config.SoundConfig)
 local SoundPlayer       = require(ReplicatedStorage.Shared.Util.SoundPlayer)
+local MachineLook       = require(ReplicatedStorage.Shared.Util.MachineLook)
 
 local MachineSpawnService = {}
 
@@ -50,12 +51,6 @@ local PLACEHOLDER_SIZE = {
 local CONSTRUCTION_VISUAL = {
     color    = BrickColor.new("Bright yellow"),
     material = Enum.Material.Neon,
-}
-
-local ACCENT_COLORS = {
-    Harvester  = Color3.fromRGB(250,250,5),
-    Assembler  = Color3.fromRGB(80, 220, 255),
-    Fabricator = Color3.fromRGB(140, 85, 255),
 }
 
 -- ─────────────────────────────────────────
@@ -159,33 +154,6 @@ function MachineSpawnService.spawnMachine(
     data.parts[padId] = part
 end
 
--- Shows or hides one effect instance, handling both particle-style
--- effects (Enabled) and plain Parts (Transparency) — a Part has no
--- Enabled property, so it needs different handling entirely
-local function setEffectVisible(effect : Instance, visible : boolean)
-    if effect:IsA("ParticleEmitter")
-        or effect:IsA("Fire")
-        or effect:IsA("Smoke")
-        or effect:IsA("Sparkles")
-    then
-        effect.Enabled = visible
-    elseif effect:IsA("BasePart") then
-        effect.Transparency = visible and 0 or 1
-        effect.CanCollide   = false
-    end
-end
-
--- Toggles every descendant of the model whose name starts with the
--- given prefix ("Damage" or "Spark") — lets you use as many parts
--- or particle effects per tier as you want, mixed freely
-local function setEffectTierVisible(model : Model, prefix : string, visible : boolean)
-    for _, descendant in ipairs(model:GetDescendants()) do
-        if descendant.Name:sub(1, #prefix) == prefix then
-            setEffectVisible(descendant, visible)
-        end
-    end
-end
-
 -- Replaces the construction placeholder with the real model, cloned
 -- from ServerStorage.MachineModels, positioned via its PrimaryPart
 function MachineSpawnService.setMachineActive(
@@ -256,8 +224,8 @@ function MachineSpawnService.setMachineActive(
 
     -- Start with both damage effects off — updateEfficiencyDisplay
     -- turns them on as needed once decay starts
-    setEffectTierVisible(model, "Spark", false)
-    setEffectTierVisible(model, "Damage", false)
+    MachineLook.setEffectTierVisible(model, "Spark", false)
+    MachineLook.setEffectTierVisible(model, "Damage", false)
     plotSound("machineReady", machineType, pad)
 
     data.parts[padId] = model
@@ -277,18 +245,8 @@ function MachineSpawnService.updateUpgraded(
     if not model or not model:IsA("Model") then return end
     plotSound("upgrade", machineType, model.PrimaryPart)
 
-    local accentColor = ACCENT_COLORS[machineType]
-    if accentColor then
-        for _, descendant in ipairs(model:GetDescendants()) do
-            if descendant:IsA("BasePart") and descendant.Name:sub(1, 6) == "Accent" then
-                descendant.Material = Enum.Material.Neon
-                descendant.Color    = accentColor
-            end
-        end
-    end
+    MachineLook.applyUpgrade(model, branch)
 
-    -- (everything below this line is unchanged from before — prompt
-    -- text update and sibling-pad locking already lived here)
     local prompt = model.PrimaryPart and model.PrimaryPart:FindFirstChild("UpgradePrompt")
     if prompt then
         prompt.ObjectText = machineType .. " [" .. branch .. "]"
@@ -344,11 +302,8 @@ function MachineSpawnService.updateEfficiencyDisplay(
     local isBroken   = efficiency <= MaintenanceConfig.BREAKDOWN_EFFICIENCY
     local isDecaying = efficiency < MaintenanceConfig.WARNING_THRESHOLD
 
-    local isBroken   = efficiency <= MaintenanceConfig.BREAKDOWN_EFFICIENCY
-    local isDecaying = efficiency < MaintenanceConfig.WARNING_THRESHOLD
-
-    setEffectTierVisible(model, "Spark", isDecaying)
-    setEffectTierVisible(model, "Damage", isBroken)
+    MachineLook.setEffectTierVisible(model, "Spark", isDecaying)
+    MachineLook.setEffectTierVisible(model, "Damage", isBroken)
 end
 
 -- Destroys a machine model and re-enables the pad's ProximityPrompt
