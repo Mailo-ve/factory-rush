@@ -1,5 +1,6 @@
 -- BuildMuseum.lua
--- Run once from the Studio command bar (or the MCP). Builds the Machine Museum
+-- Run from the Studio command bar: require(game.ServerStorage.Generators.BuildMuseum:Clone())
+-- Builds the Machine Museum
 -- hall into workspace.MuseumScenery. Safe to re-run: it removes and rebuilds
 -- MuseumScenery each time. Touches nothing outside that folder.
 --
@@ -13,15 +14,16 @@
 --   Exhibits/RowSign (attribute MachineType), Exhibits/IntroSign
 --
 -- Placement: the north side of the ring road, close to the east corridor, door
--- facing the field. The back wall stands in for the boundary facades there
--- (BuildBounds leaves that stretch open: NORTH_GAPS). A short cobbled apron joins
+-- facing down the east corridor toward the field, with room to walk behind it.
+-- A short cobbled apron joins
 -- the door to the ring road; the street signpost stays where it was placed by hand.
 -- Local frame: +Z points out of the door; y = 0 is the hall floor top.
 
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
 local CONFIG = {
-    CENTER   = Vector3.new(150, 0.5, -200), -- floor top center; front wall outer face at z -158
+    CENTER   = Vector3.new(244, 0.5, -203), -- floor top center (placed by hand at the top of the east
+                                            -- corridor); front wall outer face at z -161
     YAW      = 0,                           -- degrees; 0 = door faces +Z (the street)
     STREET_Z = -152,                        -- world z where the apron ends (on the ring road)
     WIDTH    = 56,                          -- inside, along local X
@@ -515,3 +517,8 @@ end
 
 print(string.format("BuildMuseum: built %d parts and %d lights in workspace.MuseumScenery",
     partCount, lightCount))
+
+-- Rojo syncs this file to ServerStorage.Generators as a ModuleScript, so it can be
+-- run from the command bar with: require(game.ServerStorage.Generators.BuildMuseum:Clone())
+-- (Clone, because require caches a module and would not run it a second time.)
+return true
