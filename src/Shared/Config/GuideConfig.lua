@@ -14,7 +14,7 @@ return {
     STEPS = {
         LOBBY = {
             title = "WELCOME TO FACTORY RUSH",
-            body  = "Follow the arrow to the PLAY gate and press E to join a match. Tip: the Machine Museum, up the road on the north side of the field, shows what every upgrade does.",
+            body  = "Follow the arrow to the PLAY gate and press E to join a match.\nTip: visit the Machine Museum to see what every upgrade does.",
         },
         QUEUED = {
             title = "YOU'RE IN",
