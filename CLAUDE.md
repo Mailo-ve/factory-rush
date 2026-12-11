@@ -41,7 +41,8 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
   KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard,
-  AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum), `Network/` (RemoteEvent
+  AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall), `Util/` (SignPlate),
+  `Network/` (RemoteEvent
   setup and handlers),
   `Packages/` (vendored third-party code: ProfileStore, Apache 2.0, license in `docs/third-party/`;
   do not edit it, replace the file to upgrade).
@@ -119,6 +120,11 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   (`Exhibits`: plinths and placards with `MachineType`/`Stage` attributes); `MuseumService` fills
   them at server start from `MachineModels`, `MachineConfig` and `UpgradeConfig`. Display only.
   Upgrade looks (branch accent colors) live in `MachineLookConfig`, applied by `Shared/Util/MachineLook`.
+- Statue Hall: `tools/generators/BuildStatueHall.lua` builds `workspace.StatueHallScenery` on the
+  south side of the east corridor (mirrors the museum). `StatueHallService` fills its pedestals at
+  server start from `StatueConfig` (rarest on the dais) and puts the statue shop prompt on
+  `Exhibits.ShopCounter` through `StatueService.attachShopPrompt`. Museum and hall signs share
+  `Server/Util/SignPlate`.
 - The script deletes and rebuilds `LobbyScenery` and tagged Lighting objects each run. Tweak its
   CONFIG block and re-run for lobby changes instead of hand-editing generated parts, unless I ask.
 - Art direction: destroyed industrial city where people ran experiments and there is a war.
