@@ -2,7 +2,7 @@
 
 Blueprint: [`map-layout.svg`](map-layout.svg), drawn to scale in world studs, north (-Z) up.
 Solid shapes are built; dashed shapes are proposals. Built so far: the field, the lobby, the ring
-road, the edge with its distant skyline, and the Machine Museum.
+road, the edge with its distant skyline, the Machine Museum and the Statue Hall.
 
 ## Goals
 - The area around the match field should feel full, not like an empty baseplate.
@@ -48,7 +48,7 @@ Playable area: 740 x 640 studs plus the lobby. Walking speed is 16 studs/second 
 | # | Name | Where | What players do |
 |---|------|-------|-----------------|
 | 1 | Machine Museum (built) | north band, top of the east corridor | Every machine at every tier and upgrade, with placards. |
-| 2 | Statue Hall (next) | south band, top of the east corridor (mirrors the museum) | Every statue on a pedestal with its rarity, effect and Scrap price. Points players to the statue shop. |
+| 2 | Statue Hall (built) | south band, top of the east corridor (mirrors the museum) | Every buyable statue on a pedestal with its rarity, effect and Scrap price, the rarest on a dais, and a counter that opens the statue shop. |
 | 3 | Disaster Lab | north band, west | One glass test cell per world event, each with a small looping demo and a placard. Teaches events before a match. |
 | 4 | Scrapyard | south band, west | A junk-pile climb (light parkour) to a rooftop, with an easter egg at the top. |
 | 5 | Grandstand | west band | Raised seats facing east over the field, to watch live matches between rounds. |

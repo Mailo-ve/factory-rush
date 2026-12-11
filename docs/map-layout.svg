@@ -103,11 +103,12 @@
   <text x="244" y="-200" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">MUSEUM</text>
   <text x="244" y="-186" text-anchor="middle" font-size="8" fill="#fff">built, door faces south</text>
 
-  <!-- 2 STATUE HALL (proposed), mirror of the museum on the south side -->
-  <rect x="218" y="161" width="52" height="66" fill="none" stroke="#e8c27a" stroke-width="2" stroke-dasharray="7 5"/>
+  <!-- 2 STATUE HALL (built), mirror of the museum on the south side -->
+  <rect x="218" y="165" width="52" height="68" fill="#a0624a" stroke="#e8c27a" stroke-width="2"/>
+  <rect x="222" y="156" width="44" height="9" fill="#7a7672"/>
   <text x="244" y="192" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">2 STATUE</text>
   <text x="244" y="204" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">HALL</text>
-  <text x="244" y="216" text-anchor="middle" font-size="8" fill="#fff">door faces north</text>
+  <text x="244" y="216" text-anchor="middle" font-size="8" fill="#fff">built, door faces north</text>
 
   <!-- 3 DISASTER LAB (proposed) -->
   <rect x="-164" y="-262" width="84" height="64" fill="none" stroke="#e8c27a" stroke-width="2" stroke-dasharray="7 5"/>
