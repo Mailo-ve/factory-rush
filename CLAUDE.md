@@ -105,8 +105,12 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   (paving, walkways, junk piles, fire barrels, street lamps). It also restyles the material and
   color of `Baseplate`, `SafeZone` and `PlotTemplate.Platform` (never their size or name).
   Unused decor ideas are kept in `docs/FIELD_DECOR_IDEAS.md`.
-- Machine Museum: `tools/BuildMuseum.lua` builds the hall into `workspace.MuseumScenery`, north
-  of the west street between the field fence and the lobby. It is geometry plus empty markers
+- Map edge and ring road: `tools/BuildBounds.lua` builds `workspace.BoundsScenery` (ring road around
+  the fence, boundary facades, corner smokestacks, east street barricade, invisible walls). The road
+  rectangles live in `WorldConfig.ROADS`; `SprintController` gives a speed boost on them.
+  Layout plan: `docs/MAP_LAYOUT.md` and `docs/map-layout.svg`.
+- Machine Museum: `tools/BuildMuseum.lua` builds the hall into `workspace.MuseumScenery`, on the
+  north side of the ring road (its back wall is part of the boundary). It is geometry plus empty markers
   (`Exhibits`: plinths and placards with `MachineType`/`Stage` attributes); `MuseumService` fills
   them at server start from `MachineModels`, `MachineConfig` and `UpgradeConfig`. Display only.
   Upgrade looks (branch accent colors) live in `MachineLookConfig`, applied by `Shared/Util/MachineLook`.

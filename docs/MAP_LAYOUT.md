@@ -31,13 +31,14 @@ Most tycoons use plain tall walls. The plan does the same but dresses it for the
 - Everything outside the line is unreachable baseplate. Later it can get cheap fog or flat
   backdrop buildings, but no detail.
 
-Playable area: about 620 x 520 studs plus the lobby. Walking speed is 16 studs/second, so the
-nearest feature is about 20 seconds from spawn and the far west one about 45.
+Playable area: about 620 x 510 studs plus the lobby (boundary at x -330, z +-255). Walking speed is 16
+studs/second, and 1.5x on the ring road (`WorldConfig.ROAD_SPEED_MULTIPLIER`), so the museum is about
+13 seconds from spawn and the far west building about 30.
 
 ## Feature buildings
 | # | Name | Where | What players do |
 |---|------|-------|-----------------|
-| 1 | Machine Museum (built) | north band, east | Already done. Moves here, turned sideways (84 wide x 64 deep). |
+| 1 | Machine Museum (built) | north band, east | Moved here, door on the ring road. Its back wall is part of the boundary. |
 | 2 | Statue Hall | north band, west | Every statue on a pedestal; ones you do not own shown as dark silhouettes, with their Scrap price. Sells the statue shop. |
 | 3 | Disaster Lab | south band, east | One glass test cell per world event, each with a small looping demo (lava floor tile, sparking power supply) and a placard. Teaches events before a match. |
 | 4 | Scrapyard | south band, west | A junk-pile climb (light parkour) to a rooftop, with an easter egg at the top. |

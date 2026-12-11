@@ -12,18 +12,18 @@
 --     holding parts Plinth, Trim and Placard
 --   Exhibits/RowSign (attribute MachineType), Exhibits/IntroSign
 --
--- Placement: the lot between the field fence (x 203.5) and the lobby (west
--- edge x 276), set back north of the west street (z -13..13 with sidewalks).
--- A cobbled path runs from the street to the door.
+-- Placement: the north side of the ring road, close to the east corridor, door
+-- facing the field. The back wall stands in for the boundary facades there
+-- (BuildBounds leaves that stretch open: NORTH_GAPS). A short cobbled apron joins
+-- the door to the ring road; the street signpost stays where it was placed by hand.
 -- Local frame: +Z points out of the door; y = 0 is the hall floor top.
 
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
 local CONFIG = {
-    CENTER   = Vector3.new(245, 0.5, -82),  -- floor top center; y matches the street top.
-                                            -- x keeps 2 studs clear of the fence arms (they lean out to x 212)
+    CENTER   = Vector3.new(150, 0.5, -200), -- floor top center; front wall outer face at z -158
     YAW      = 0,                           -- degrees; 0 = door faces +Z (the street)
-    STREET_Z = -13,                         -- world z of the street's north sidewalk edge
+    STREET_Z = -152,                        -- world z where the apron ends (on the ring road)
     WIDTH    = 56,                          -- inside, along local X
     DEPTH    = 80,                          -- inside, along local Z
     HEIGHT   = 24,
@@ -419,7 +419,7 @@ end
 local function buildOutside(root)
     local f = folder(root, "Outside")
 
-    -- cobbled path from the street's north sidewalk to the door, with curbs
+    -- cobbled path (or a short apron) from the road to the door, with curbs
     local streetLocalZ = CONFIG.STREET_Z - CONFIG.CENTER.Z
     local pathLen = streetLocalZ - FRONT
     local pathZ = FRONT + pathLen / 2
@@ -428,8 +428,8 @@ local function buildOutside(root)
         box(f, "Curb", s * (CONFIG.DOOR_W / 2 + 1.5), GROUND, pathZ, 1, 0.8, pathLen, Enum.Material.Concrete, C.trimStone)
     end
 
-    -- two lamp posts along the path
-    for i, z in ipairs({ FRONT + pathLen * 0.35, FRONT + pathLen * 0.8 }) do
+    -- two lamp posts along the path, only when the path is long enough for them
+    for i, z in ipairs(pathLen >= 16 and { FRONT + pathLen * 0.35, FRONT + pathLen * 0.8 } or {}) do
         local x = (i % 2 == 0 and 1 or -1) * (CONFIG.DOOR_W / 2 + 3)
         cyl(f, "LampPost", x, GROUND, z, 0.6, 11, Enum.Material.Metal, C.girder)
         local head = box(f, "LampHead", x, GROUND + 11, z, 1.4, 1.2, 1.4, Enum.Material.Neon, C.lamp, NO_COLLIDE)
