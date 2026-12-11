@@ -37,6 +37,9 @@ local CONFIG = {
     },
     STAGES   = { { stage = "Stock", x = -18 }, { stage = "A", x = 0 }, { stage = "B", x = 18 } },
     SEED     = 5,
+    LOGO_IMAGE_ID = 79049970256611,          -- the game logo (same as the lobby billboard)
+    -- street signpost, placed by hand in Studio (world x, z)
+    SIGNPOST = Vector2.new(232.75, -16.75),
 }
 
 local C = {
@@ -267,6 +270,24 @@ local function buildFacade(root)
     local sign = box(f, "TitleSign", 0, H + 0.8, FRONT + 0.25, 30, 5.4, 0.4, Enum.Material.Metal, C.soot)
     staticSign(sign, Enum.NormalId.Back, "MACHINE MUSEUM", "EVERY MACHINE. EVERY UPGRADE.")
 
+    -- game logo on the brick between the canopy and the title sign
+    -- (same transparent image as the lobby billboard, LOGO_IMAGE_ID in BuildLobby_v2)
+    local logoPart = box(f, "Logo", 0, CONFIG.DOOR_H + 3.3, FRONT + 0.1, 9, 6, 0.1, Enum.Material.SmoothPlastic, C.soot,
+        { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+    local logoGui = Instance.new("SurfaceGui")
+    logoGui.Face = Enum.NormalId.Back
+    logoGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+    logoGui.PixelsPerStud = 60
+    logoGui.LightInfluence = 0
+    logoGui.Parent = logoPart
+    local logo = Instance.new("ImageLabel")
+    logo.Name = "Logo"
+    logo.BackgroundTransparency = 1
+    logo.Size = UDim2.fromScale(1, 1)
+    logo.ScaleType = Enum.ScaleType.Fit
+    logo.Image = "rbxassetid://" .. CONFIG.LOGO_IMAGE_ID
+    logo.Parent = logoGui
+
     -- stone door frame and a metal canopy on two brackets
     for _, s in ipairs({ -1, 1 }) do
         box(f, "DoorJamb", s * (CONFIG.DOOR_W / 2 + 0.6), GROUND, FRONT + 0.3, 1.2, CONFIG.DOOR_H + 0.5, 0.6,
@@ -416,9 +437,10 @@ local function buildOutside(root)
     end
 
     -- signpost at the street so passers-by see where the path goes
-    local postX, postZ = CONFIG.DOOR_W / 2 + 5, streetLocalZ - 1.5
+    local postX = CONFIG.SIGNPOST.X - CONFIG.CENTER.X
+    local postZ = CONFIG.SIGNPOST.Y - CONFIG.CENTER.Z
     box(f, "SignPost", postX, GROUND, postZ, 0.5, 9, 0.5, Enum.Material.Metal, C.girder)
-    local board = box(f, "StreetSign", postX, GROUND + 6, postZ - 3.5, 0.3, 2.6, 10, Enum.Material.Metal, C.soot)
+    local board = box(f, "StreetSign", postX + 0.4, GROUND + 7, postZ - 0.25, 0.3, 2.6, 10, Enum.Material.Metal, C.soot)
     staticSign(board, Enum.NormalId.Left, "MACHINE MUSEUM", "THIS WAY: SEE EVERY UPGRADE", 50)
     staticSign(board, Enum.NormalId.Right, "MACHINE MUSEUM", "THIS WAY: SEE EVERY UPGRADE", 50)
 
