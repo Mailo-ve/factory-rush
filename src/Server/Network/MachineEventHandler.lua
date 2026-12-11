@@ -9,6 +9,7 @@ local GameState     = require(ReplicatedStorage.Shared.State.GameState)
 local MachineEvent  = ReplicatedStorage.Shared.RemoteEvents.MachineEvent
 local MachineService = require(ServerScriptService.Server.Services.MachineService)
 local OverdriveService = require(ServerScriptService.Server.Services.OverdriveService)
+local NotificationService = require(ServerScriptService.Server.Services.NotificationService)
 
 local function getMatchManager()
     return require(ServerScriptService.Server.Managers.MatchManager)
@@ -26,6 +27,14 @@ end
 
 local function isValidBranch(branch)
     return branch == "A" or branch == "B"
+end
+
+-- A refused purchase used to fail silently. When money was the reason, say
+-- so; the client also plays the "denied" buzz for every error notice.
+local function tellIfTooPoor(player, reason)
+    if type(reason) == "string" and string.find(reason, "cannot afford", 1, true) then
+        NotificationService.notify(player, "Not enough money", "error")
+    end
 end
 
 local function isValidPadId(padId)
@@ -61,6 +70,7 @@ local function handleBuild(player, payload)
         payload.padId
     )
     if not success then
+        tellIfTooPoor(player, reason)
         warn("MachineEventHandler.BUILD: failed for "
             .. player.DisplayName .. ": " .. tostring(reason))
     end
@@ -80,6 +90,7 @@ local function handleUpgrade(player, payload)
         payload.padId
     )
     if not success then
+        tellIfTooPoor(player, reason)
         warn("MachineEventHandler.UPGRADE: failed for "
             .. player.DisplayName .. ": " .. tostring(reason))
     end
@@ -109,6 +120,7 @@ local function handleOverdrive(player, payload)
 
     local success, reason = OverdriveService.purchase(player)
     if not success then
+        tellIfTooPoor(player, reason)
         warn("MachineEventHandler.OVERDRIVE: failed for "
             .. player.DisplayName .. ": " .. tostring(reason))
     end
