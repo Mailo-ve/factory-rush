@@ -958,6 +958,19 @@ end
 ----------------------------------------------------------------------
 -- SKYLINE (far silhouettes so the lobby is not a lone box in the fog)
 ----------------------------------------------------------------------
+-- True if a tower footprint (world center x, z and its size) touches the walkable
+-- world inside the edge (WorldConfig.BOUNDARY, built by tools/BuildBounds.lua).
+-- Towers there would stand in the play area, so the skyline skips them.
+-- (a Clone, because Studio caches required modules and would return an old copy)
+local WorldConfig = require(game:GetService("ReplicatedStorage").Shared.Config.WorldConfig:Clone())
+local function insideWorldEdge(x, z, w, d)
+    local B = WorldConfig.BOUNDARY
+    local margin = 4
+    return x - w / 2 < B.EAST_X + margin
+        and x + w / 2 > B.WEST_X - margin
+        and math.abs(z) - d / 2 < -B.NORTH_Z + margin
+end
+
 local function buildSkyline(parent)
     local f = folder(parent, "Skyline")
     local n = 0
@@ -970,10 +983,16 @@ local function buildSkyline(parent)
             local w = 14 + rng:NextNumber() * 22
             local h = 50 + rng:NextNumber() * 90
             local d = 14 + rng:NextNumber() * 22
-            local p = noCollide(box(f, "Tower", u, v, -0.5, w, h, d, C.far, Enum.Material.Concrete))
-            n = n + 1
-            if rng:NextNumber() < 0.35 then
-                noCollide(box(f, "TowerChimney", u + w * 0.3, v, h - 0.5, 4, 30 + rng:NextNumber() * 30, 4, Color3.fromRGB(44, 38, 40), Enum.Material.Brick))
+            local chimney = rng:NextNumber() < 0.35
+            local chimneyH = chimney and (30 + rng:NextNumber() * 30) or 0
+            -- All random numbers are drawn above even for skipped towers, so the
+            -- seeded sequence (and everything built after this) stays the same.
+            if not insideWorldEdge(CX + u, CZ + v, w, d) then
+                noCollide(box(f, "Tower", u, v, -0.5, w, h, d, C.far, Enum.Material.Concrete))
+                n = n + 1
+                if chimney then
+                    noCollide(box(f, "TowerChimney", u + w * 0.3, v, h - 0.5, 4, chimneyH, 4, Color3.fromRGB(44, 38, 40), Enum.Material.Brick))
+                end
             end
         end
     end

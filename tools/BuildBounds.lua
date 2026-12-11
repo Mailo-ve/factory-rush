@@ -16,12 +16,15 @@
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local ReplicatedStorage    = game:GetService("ReplicatedStorage")
 
-local WorldConfig = require(ReplicatedStorage.Shared.Config.WorldConfig)
+-- Clone: Studio caches a required module for the whole session, so a plain
+-- require would keep returning an old copy after the config file changes
+local WorldConfig = require(ReplicatedStorage.Shared.Config.WorldConfig:Clone())
 
 local CONFIG = {
-    WEST_X     = -400,   -- outer line of the west boundary
-    NORTH_Z    = -320,   -- outer line of the north boundary (south is +320)
-    EAST_X     = 340,    -- outer line of the walls that close the bands beside the lobby
+    -- outer lines of the boundary (WorldConfig.BOUNDARY, shared with the lobby skyline)
+    WEST_X     = WorldConfig.BOUNDARY.WEST_X,
+    NORTH_Z    = WorldConfig.BOUNDARY.NORTH_Z,   -- the south edge is at -NORTH_Z
+    EAST_X     = WorldConfig.BOUNDARY.EAST_X,    -- walls that close the bands beside the lobby
     LOBBY_Z    = 80,     -- the lobby's own buildings close it in up to |z| = 76
     LOBBY_EAST = 448,    -- lobby east edge (444) plus a margin
     STREET_END = 504,    -- where the east street is closed off
@@ -29,6 +32,14 @@ local CONFIG = {
     MAX_DEPTH  = 24,     -- deepest building design; corners are left this deep
     GAP        = 2,      -- alley between neighbouring buildings
     WALL_HEIGHT = 100,   -- invisible walls
+    -- distant skyline outside the edge: silhouettes that fade into the fog
+    SKYLINE = {
+        NEAR = { from = 40,  to = 90,  heightMin = 50, heightMax = 95 },    -- studs past the edge
+        FAR  = { from = 120, to = 230, heightMin = 90, heightMax = 170 },
+        SPACING = 55,          -- average distance between towers along a row
+        EAST_LIMIT = 700,      -- north and south rows run this far east, past the lobby
+        COLOR = Color3.fromRGB(34, 38, 48),
+    },
     SEED = 21,
 }
 
@@ -417,6 +428,46 @@ local function buildWalls(root)
 end
 
 -- ─────────────────────────────────────────
+-- DISTANT SKYLINE (outside the edge, never reachable)
+-- Plain dark silhouettes: the fog (Lighting.Atmosphere) fades them with
+-- distance, so the world looks like it keeps going. No collision, no shadows.
+-- The east side already has the lobby's own skyline (BuildLobby_v2).
+-- ─────────────────────────────────────────
+
+local function skylineRow(parent, a0, a1, place, spec)
+    local S = CONFIG.SKYLINE
+    local a = a0 + rng:NextNumber() * S.SPACING
+    while a < a1 do
+        local dist = rng:NextNumber(spec.from, spec.to)
+        local x, z = place(a, dist)
+        local w, d = rng:NextNumber(20, 45), rng:NextNumber(20, 45)
+        local h = rng:NextNumber(spec.heightMin, spec.heightMax)
+        box(parent, "Tower", x, 0, z, w, h, d, Enum.Material.Concrete, S.COLOR, NO_COLLIDE)
+        local roll = rng:NextNumber()
+        if roll < 0.3 then
+            box(parent, "TowerChimney", x + w * 0.3, h, z, 4, rng:NextNumber(20, 40), 4,
+                Enum.Material.Brick, Color3.fromRGB(44, 38, 40), NO_COLLIDE)
+        elseif roll < 0.45 then
+            box(parent, "TowerAntenna", x - w * 0.25, h, z, 0.6, rng:NextNumber(14, 26), 0.6,
+                Enum.Material.Metal, S.COLOR, NO_COLLIDE)
+        end
+        a += S.SPACING * rng:NextNumber(0.7, 1.3)
+    end
+end
+
+local function buildSkyline(root)
+    local f = folder(root, "Skyline")
+    local S, W, N = CONFIG.SKYLINE, CONFIG.WEST_X, CONFIG.NORTH_Z
+    for _, spec in ipairs({ S.NEAR, S.FAR }) do
+        -- north and south rows run from past the west corner to past the lobby
+        skylineRow(f, W - spec.to, S.EAST_LIMIT, function(a, dist) return a, N - dist end, spec)
+        skylineRow(f, W - spec.to, S.EAST_LIMIT, function(a, dist) return a, -N + dist end, spec)
+        -- west row between them
+        skylineRow(f, N, -N, function(a, dist) return W - dist, a end, spec)
+    end
+end
+
+-- ─────────────────────────────────────────
 -- RUN
 -- ─────────────────────────────────────────
 
@@ -432,6 +483,7 @@ buildRoad(root)
 buildBoundary(root)
 buildBarricade(root)
 buildWalls(root)
+buildSkyline(root)   -- last, so it does not change the random layout of everything above
 root.Parent = workspace
 
 if recording then

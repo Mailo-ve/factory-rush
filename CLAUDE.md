@@ -106,7 +106,9 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   color of `Baseplate`, `SafeZone` and `PlotTemplate.Platform` (never their size or name).
   Unused decor ideas are kept in `docs/FIELD_DECOR_IDEAS.md`.
 - Map edge and ring road: `tools/BuildBounds.lua` builds `workspace.BoundsScenery` (ring road around
-  the fence, boundary facades, corner smokestacks, east street barricade, invisible walls). The road
+  the fence, boundary buildings, corner smokestacks, east street barricade, invisible walls, and a
+  distant skyline outside the edge). The edge itself is `WorldConfig.BOUNDARY`; the lobby skyline
+  skips anything inside it. The road
   rectangles live in `WorldConfig.ROADS`; `SprintController` gives a speed boost on them.
   Layout plan: `docs/MAP_LAYOUT.md` and `docs/map-layout.svg`.
 - Machine Museum: `tools/BuildMuseum.lua` builds the hall into `workspace.MuseumScenery`, on the

@@ -13,6 +13,15 @@ return {
     ROAD_CHECK_INTERVAL   = 0.2,   -- seconds between "am I on the road" checks
     ROAD_MAX_HEIGHT       = 12,    -- above this (on a roof, mid-jump off a ledge) no boost
 
+    -- Outer edge of the walkable world (studs). BuildBounds puts the edge buildings
+    -- and invisible walls here; BuildBounds and BuildLobby_v2 keep distant skyline
+    -- towers outside it. East of x = EAST_X the lobby and its street close the world.
+    BOUNDARY = {
+        WEST_X  = -400,
+        NORTH_Z = -320,   -- the south edge is at +320
+        EAST_X  = 340,
+    },
+
     -- Road rectangles in world X/Z: min and max corners (Vector2 = (x, z)).
     -- They start just outside the fence arms (x 212, z 132), so match players never get the boost.
     ROADS = {
