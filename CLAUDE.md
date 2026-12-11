@@ -41,7 +41,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
   KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard,
-  AnalyticsLogger, PlayerMilestones, Guide, Settings), `Network/` (RemoteEvent
+  AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum), `Network/` (RemoteEvent
   setup and handlers),
   `Packages/` (vendored third-party code: ProfileStore, Apache 2.0, license in `docs/third-party/`;
   do not edit it, replace the file to upgrade).
@@ -105,6 +105,11 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   (paving, walkways, junk piles, fire barrels, street lamps). It also restyles the material and
   color of `Baseplate`, `SafeZone` and `PlotTemplate.Platform` (never their size or name).
   Unused decor ideas are kept in `docs/FIELD_DECOR_IDEAS.md`.
+- Machine Museum: `tools/BuildMuseum.lua` builds the hall into `workspace.MuseumScenery`, north
+  of the west street between the field fence and the lobby. It is geometry plus empty markers
+  (`Exhibits`: plinths and placards with `MachineType`/`Stage` attributes); `MuseumService` fills
+  them at server start from `MachineModels`, `MachineConfig` and `UpgradeConfig`. Display only.
+  Upgrade looks (branch accent colors) live in `MachineLookConfig`, applied by `Shared/Util/MachineLook`.
 - The script deletes and rebuilds `LobbyScenery` and tagged Lighting objects each run. Tweak its
   CONFIG block and re-run for lobby changes instead of hand-editing generated parts, unless I ask.
 - Art direction: destroyed industrial city where people ran experiments and there is a war.
