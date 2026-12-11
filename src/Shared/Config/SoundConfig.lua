@@ -9,7 +9,6 @@
 
 return {
     -- ── Music (one track at a time, 2D, the player can mute it) ─────────
-    MUSIC_VOLUME = 0.35,
     MUSIC_FADE_SECONDS = 2,
     MUSIC = {
         -- dark, slow: the ruined city between matches
@@ -28,9 +27,22 @@ return {
             1839849877,        -- Run With It: funky nu jazz (APM)
             1839850432,        -- Positiva: positive dance groove (APM)
         },
+        -- the final stretch: someone is close to winning (FINAL_STRETCH)
+        final = {
+            1846301837,        -- Aufruhr ("turmoil") (APM)
+            1839685931,        -- Above Limits (APM)
+        },
     },
+    -- The match music switches to the final playlist once the leader has
+    -- this share of MatchConfig.WIN_CONDITION
+    FINAL_STRETCH = 0.8,
 
-    -- ── Ambience (looping under the music, always on) ───────────────────
+    -- Volume of each SoundGroup. The settings menu mutes a group by
+    -- setting its volume to 0 on that player's screen only.
+    --   Music: the playlists   SFX: every effect   Ambience: wind, fire, hum
+    GROUP_VOLUMES = { Music = 0.35, SFX = 1, Ambience = 1 },
+
+    -- ── Ambience (looping under the music, always on, 2D) ───────────────
     AMBIENT = {
         { id = 9112791315, volume = 0.25 },   -- industrial night: machines, rumbling wind
         { id = 9114057128, volume = 0.12 },   -- whistling wind gusts
@@ -51,7 +63,50 @@ return {
         reward       = { id = 9113728042,  volume = 0.6 },                 -- cash register: Scrap or rewards
         click        = { id = 88442833509532, volume = 0.35 },             -- every UI button
         cashPickup   = { id = 9113849583,  volume = 0.6, world = true },   -- coins landing on concrete: a resource cache is collected
+        countdownTick = { id = 9125540218, volume = 0.5 },                 -- short electronic beep: last seconds before a match
+        denied       = { id = 9118805665,  volume = 0.25 },                -- one buzzy klaxon note: a purchase was refused
+        breakdown    = { id = 9116654531,  volume = 0.6, world = true },   -- metal hits and rattles: a machine broke down
+        repair       = { id = 9118962345,  volume = 0.6, world = true },   -- servo drill burst: a machine is fixed
+        -- the statue rising out of its pedestal; cut to the rise animation
+        statueRise   = { id = 9113807632,  volume = 0.7, world = true, maxSeconds = 3 },
+        thunder      = { id = 9120016256,  volume = 0.8, world = true },   -- thunder crack: Rare and Legendary reveals
+
+        -- World events: the siren warns, these play when the event hits (EVENT_SOUNDS)
+        eventMalfunction = { id = 9116278351, volume = 0.7 },              -- electrical bursts
+        eventSurge       = { id = 9120984896, volume = 0.6 },              -- rising zap whoosh
+        powerDown        = { id = 9117873165, volume = 0.8 },              -- motors winding down
+        powerRestored    = { id = 9116279561, volume = 0.7 },              -- electric burst: lights back on
+        -- gurgling water played slow so it sounds thick, like lava
+        eventLava        = { id = 9125410138, volume = 0.6, playbackSpeed = 0.55, maxSeconds = 8 },
+        eventEvacuation  = { id = 9118805558, volume = 0.5 },              -- rhythmic sci-fi klaxon
     },
+
+    -- Which sound plays when each event (EventConfig id) actually starts
+    EVENT_SOUNDS = {
+        AllMachinesBreak  = "eventMalfunction",
+        ResourceSurge     = "eventSurge",
+        Blackout          = "powerDown",
+        FloorIsLava       = "eventLava",
+        FactoryEvacuation = "eventEvacuation",
+    },
+
+    -- How many beeps before the match starts (one per second)
+    COUNTDOWN_BEEPS = 3,
+
+    -- ── Sounds that live in the world (3D loops, the Ambience group) ────
+    -- Started on each player's screen at join. They fade with distance,
+    -- so they only cost anything near you.
+    WORLD_LOOPS = {
+        -- the lobby's Tesla coil (LobbyScenery.TeslaCoil.Tower)
+        tesla = { id = 9112823813, volume = 0.5, distance = 60 },
+        -- every part with a Fire in it (barrels, braziers)
+        fire  = { id = 118955143678559, volume = 0.45, distance = 30 },
+    },
+    -- Cap on fire loops, so a map full of barrels never stacks up sounds
+    FIRE_LOOP_MAX = 40,
+    -- Only lit fires in these scenery folders crackle. Machines carry
+    -- hidden damage fires (plots, museum exhibits) that must stay silent.
+    FIRE_LOOP_FOLDERS = { "LobbyScenery", "FieldScenery", "BoundsScenery", "MuseumScenery", "StatueHallScenery" },
 
     -- How far (studs) 3D sounds carry before going silent
     WORLD_SOUND_MAX_DISTANCE = 120,

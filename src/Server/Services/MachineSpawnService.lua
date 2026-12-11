@@ -304,6 +304,14 @@ function MachineSpawnService.updateEfficiencyDisplay(
 
     MachineLook.setEffectTierVisible(model, "Spark", isDecaying)
     MachineLook.setEffectTierVisible(model, "Damage", isBroken)
+
+    -- A sound only when the state flips; this runs on every efficiency tick.
+    -- The model keeps its template's name, which is the machine type.
+    local wasBroken = model:GetAttribute("Broken") == true
+    if isBroken ~= wasBroken then
+        model:SetAttribute("Broken", isBroken)
+        plotSound(if isBroken then "breakdown" else "repair", model.Name, model.PrimaryPart)
+    end
 end
 
 -- Destroys a machine model and re-enables the pad's ProximityPrompt

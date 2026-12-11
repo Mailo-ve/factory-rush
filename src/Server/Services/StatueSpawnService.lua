@@ -16,6 +16,7 @@ local Debris            = game:GetService("Debris")
 
 local StatueConfig = require(ReplicatedStorage.Shared.Config.StatueConfig)
 local StatueModel  = require(ReplicatedStorage.Shared.Util.StatueModel)
+local SoundPlayer  = require(ReplicatedStorage.Shared.Util.SoundPlayer)
 
 local StatueSpawnService = {}
 
@@ -132,6 +133,7 @@ local function playReveal(model : Model, pedestal : BasePart, finalPivot : CFram
     local startPivot = finalPivot - Vector3.new(0, height, 0)
     model:PivotTo(startPivot)
     model.Parent = pedestal.Parent
+    SoundPlayer.playAt("statueRise", pedestal)
 
     local elapsed = 0
     while elapsed < StatueConfig.RISE_DURATION and model.Parent do
@@ -153,6 +155,10 @@ local function playReveal(model : Model, pedestal : BasePart, finalPivot : CFram
 
     -- big finish: lightning for rare ones, a burst for everyone
     local topPoint = finalPivot.Position + Vector3.new(0, height / 2, 0)
+    if style.lightning > 0 then
+        -- one long thunder roll covers all the bolts
+        SoundPlayer.playAt("thunder", model.PrimaryPart)
+    end
     for _ = 1, style.lightning do
         if not model.Parent then return end
         strikeLightning(model, topPoint)

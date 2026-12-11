@@ -35,6 +35,8 @@ local GuideController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.GuideController)
 local SoundController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.SoundController)
+local SettingsController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.SettingsController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -64,3 +66,6 @@ LavaFloorController.init()
 GuideController.init()
 
 SoundController.init()
+
+-- after SoundController: the saved options are applied to its sound groups
+SettingsController.init()

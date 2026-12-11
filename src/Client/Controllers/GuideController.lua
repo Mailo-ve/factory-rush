@@ -21,7 +21,7 @@ local COLORS, FONTS, LAYER = UITheme.COLORS, UITheme.FONTS, UITheme.LAYER
 
 local GuideController = {}
 
-local STACK = UITheme.LEFT_STACK   -- the card sits under the badge and the music toggle
+local STACK = UITheme.LEFT_STACK   -- the card sits under the badge and the settings button
 local CARD_WIDTH = 280
 
 local card, titleLabel, bodyLabel
@@ -46,7 +46,7 @@ local function buildCard()
     -- has to shrink with it or the card floats too low
     local scale = UITheme.autoScale(card, UITheme.HUD_DESIGN_WIDTH, UITheme.HUD_DESIGN_HEIGHT)
     local function place()
-        card.Position = UDim2.new(0, UITheme.MARGIN, 0, STACK.top + (STACK.badgeHeight + STACK.gap + STACK.musicHeight + STACK.gap) * scale.Scale)
+        card.Position = UDim2.new(0, UITheme.MARGIN, 0, STACK.top + (STACK.badgeHeight + STACK.gap + STACK.settingsHeight + STACK.gap) * scale.Scale)
     end
     scale:GetPropertyChangedSignal("Scale"):Connect(place)
     place()

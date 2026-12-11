@@ -48,7 +48,7 @@ local TEMPLATE = {
     -- existed); veteranChecked: that one-time check already ran (GuideService)
     guide              = { completed = false, veteranChecked = false },
     -- player options (SettingsService); the client applies them
-    settings           = { musicMuted = false },
+    settings           = { musicMuted = false, sfxMuted = false, ambienceMuted = false },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)

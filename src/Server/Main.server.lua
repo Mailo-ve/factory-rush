@@ -12,6 +12,8 @@ game:GetService("Players").RespawnTime = 5
 
 -- Initialize RemoteEvents before anything else
 require(ServerScriptService.Server.Network.RemoteEventSetup)
+-- and the SoundGroups, so server-made sounds and clients can find them
+require(game:GetService("ReplicatedStorage").Shared.Util.SoundPlayer).ensureGroups()
 
 local MatchManager          = require(ServerScriptService.Server.Managers.MatchManager)
 local MachineEventHandler   = require(ServerScriptService.Server.Network.MachineEventHandler)

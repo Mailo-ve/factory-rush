@@ -1,7 +1,7 @@
 -- SettingsService.lua
--- Owns: per-player options that are saved between visits (music on/off)
+-- Owns: per-player options that are saved between visits (sound on/off)
 -- Exposes: init
--- Saved data it uses: data.settings = { musicMuted : boolean }
+-- Saved data it uses: data.settings = { musicMuted, sfxMuted, ambienceMuted : boolean }
 -- Does not: apply settings. The client does that (music is per player);
 --           this only stores what the client asks and sends it back on join.
 --
@@ -17,7 +17,9 @@ local PlayerDataService = require(ServerScriptService.Server.Services.PlayerData
 local SettingsService = {}
 
 local ALLOWED = {
-    musicMuted = "boolean",
+    musicMuted    = "boolean",
+    sfxMuted      = "boolean",
+    ambienceMuted = "boolean",
 }
 
 -- Seconds to wait for a just-joined player's data before giving up

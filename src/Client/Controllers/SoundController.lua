@@ -1,13 +1,14 @@
 -- SoundController.lua
--- Owns: this player's music (lobby or match playlist), the ambience loop,
---       the music toggle button, and the 2D sound effects that answer
---       what the server tells this player (match start, events, win, level up)
--- Does not: decide anything. It only reacts to events the client already
---           receives. 3D machine sounds are played by the server.
+-- Owns: this player's music (lobby, match or final-stretch playlist), the
+--       ambience (wind loops and the 3D loops in the world: Tesla coil,
+--       fires), and the 2D sound effects that answer what the server tells
+--       this player (countdown, match start, events, win, level up, refusals)
+-- Exposes: init, applySettings (SettingsController calls it)
+-- Does not: decide anything, or own the settings UI. 3D machine and statue
+--           sounds are played by the server.
 --
--- SoundGroups: every music track plays through the "Music" group and every
--- 2D effect through "SFX", so muting music is one volume change on the
--- group instead of tracking each Sound.
+-- SoundGroups (made by the server, see SoundPlayer): Music, SFX and
+-- Ambience. Muting one is a single local volume change on the group.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,40 +16,49 @@ local SoundService      = game:GetService("SoundService")
 local TweenService      = game:GetService("TweenService")
 
 local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
+local MatchConfig = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local GameState   = require(ReplicatedStorage.Shared.State.GameState)
 local SoundPlayer = require(ReplicatedStorage.Shared.Util.SoundPlayer)
-local UITheme     = require(script.Parent.Parent.UITheme)
 
 local remotes          = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RemoteEvents")
 local MatchEvent       = remotes:WaitForChild("MatchEvent")
 local ProgressionEvent = remotes:WaitForChild("ProgressionEvent")
 local DailyRewardEvent = remotes:WaitForChild("DailyRewardEvent")
-local SettingsEvent    = remotes:WaitForChild("SettingsEvent")
+local LeaderboardEvent = remotes:WaitForChild("LeaderboardEvent")
+local NotifyEvent      = remotes:WaitForChild("NotifyEvent")
 
 local player    = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
 local SoundController = {}
 
-local musicGroup, sfxGroup
+local groups = {}   -- name -> SoundGroup
 local currentTrack : Sound? = nil
 local currentPlaylist : string? = nil
 local trackIndex = 0
-local musicMuted = false
 local inMatch = false
-local toggleButton : TextButton
+local finalStretch = false
+local countdownThread : thread? = nil
 
 -- ─────────────────────────────────────────
--- SETUP
+-- SETTINGS
 -- ─────────────────────────────────────────
 
-local function makeGroup(name : string, volume : number) : SoundGroup
-    local group = SoundService:FindFirstChild(name) or Instance.new("SoundGroup")
-    group.Name = name
-    group.Volume = volume
-    group.Parent = SoundService
-    return group
+-- settings = { musicMuted, sfxMuted, ambienceMuted }
+function SoundController.applySettings(settings)
+    local muted = {
+        Music    = settings.musicMuted == true,
+        SFX      = settings.sfxMuted == true,
+        Ambience = settings.ambienceMuted == true,
+    }
+    for name, group in pairs(groups) do
+        group.Volume = muted[name] and 0 or SoundConfig.GROUP_VOLUMES[name]
+    end
 end
+
+-- ─────────────────────────────────────────
+-- AMBIENCE
+-- ─────────────────────────────────────────
 
 local function startAmbience()
     for i, def in ipairs(SoundConfig.AMBIENT) do
@@ -58,11 +68,74 @@ local function startAmbience()
             sound.SoundId = "rbxassetid://" .. def.id
             sound.Volume = def.volume
             sound.Looped = true
-            sound.SoundGroup = sfxGroup
+            sound.SoundGroup = groups.Ambience
             sound.Parent = SoundService
             sound:Play()
         end
     end
+end
+
+-- A looping 3D sound on a part, made on this client only
+local function worldLoop(part : BasePart, def)
+    if def.id == 0 then return end
+    local sound = Instance.new("Sound")
+    sound.Name = "WorldLoop"
+    sound.SoundId = "rbxassetid://" .. def.id
+    sound.Volume = def.volume
+    sound.Looped = true
+    sound.RollOffMode = Enum.RollOffMode.InverseTapered
+    sound.RollOffMaxDistance = def.distance
+    sound.SoundGroup = groups.Ambience
+    sound.Parent = part
+    -- start each loop at a random point so identical fires do not pulse together
+    sound.TimePosition = math.random() * 5
+    sound:Play()
+end
+
+-- The scenery folder an instance sits in, or nil (plots, characters...)
+local function sceneryFolder(instance : Instance) : string?
+    local top = instance
+    while top.Parent and top.Parent ~= workspace do
+        top = top.Parent
+    end
+    return if table.find(SoundConfig.FIRE_LOOP_FOLDERS, top.Name) then top.Name else nil
+end
+
+local fireLoops = 0
+local function addFireLoop(fire : Fire)
+    if fireLoops >= SoundConfig.FIRE_LOOP_MAX or not fire.Enabled then return end
+    local part = fire.Parent
+    if not (part and part:IsA("BasePart")) or part:FindFirstChild("WorldLoop") then return end
+    -- museum exhibits are machines; their damage fires are only for matches
+    if not sceneryFolder(part) or part:FindFirstAncestor("Exhibits") then return end
+    fireLoops += 1
+    -- a part that streams out takes its sound with it; give the slot back
+    part.AncestryChanged:Connect(function(_, parent)
+        if parent == nil then fireLoops -= 1 end
+    end)
+    worldLoop(part, SoundConfig.WORLD_LOOPS.fire)
+end
+
+local function isTeslaTower(instance : Instance) : boolean
+    return instance:IsA("BasePart") and instance.Name == "Tower"
+        and instance.Parent ~= nil and instance.Parent.Name == "TeslaCoil"
+end
+
+local function considerForLoop(d : Instance)
+    if d:IsA("Fire") then
+        addFireLoop(d)
+    elseif isTeslaTower(d) and not d:FindFirstChild("WorldLoop") then
+        worldLoop(d, SoundConfig.WORLD_LOOPS.tesla)
+    end
+end
+
+-- Parts can arrive after this runs (replication, streaming), so loops are
+-- attached both to what is here now and to whatever loads in later
+local function startWorldLoops()
+    for _, d in ipairs(workspace:GetDescendants()) do
+        considerForLoop(d)
+    end
+    workspace.DescendantAdded:Connect(considerForLoop)
 end
 
 -- ─────────────────────────────────────────
@@ -84,7 +157,7 @@ local function startTrack(id : number)
     sound.Name = "Music"
     sound.SoundId = "rbxassetid://" .. id
     sound.Volume = 0
-    sound.SoundGroup = musicGroup
+    sound.SoundGroup = groups.Music
     sound.Parent = SoundService
 
     -- the next track starts when this one ends, so a playlist keeps going
@@ -110,8 +183,8 @@ function playNextTrack()
     startTrack(playlist[trackIndex])
 end
 
--- Switches playlists (lobby or match). Starting at a random track keeps
--- repeat visits from always opening with the same song.
+-- Switches playlists. Starting at a random track keeps repeat visits from
+-- always opening with the same song.
 local function setPlaylist(name : string)
     if currentPlaylist == name then return end
     currentPlaylist = name
@@ -120,59 +193,76 @@ local function setPlaylist(name : string)
     playNextTrack()
 end
 
-local function applyMute()
-    musicGroup.Volume = musicMuted and 0 or SoundConfig.MUSIC_VOLUME
-    toggleButton.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
-    UITheme.setButtonStyle(toggleButton, musicMuted and "disabled" or "secondary")
-    toggleButton.AutoButtonColor = true   -- still clickable when off
+local function stopMusic()
+    if currentTrack then
+        fadeOutAndDestroy(currentTrack)
+        currentTrack = nil
+    end
+    currentPlaylist = nil
 end
 
--- ─────────────────────────────────────────
--- MUSIC TOGGLE (under the level badge)
--- ─────────────────────────────────────────
-
-local function buildToggle()
-    local STACK = UITheme.LEFT_STACK
-    local gui = UITheme.screenGui(playerGui, "MusicToggle", UITheme.LAYER.badge, true)
-
-    toggleButton = UITheme.button(gui, "Toggle", "MUSIC: ON", "secondary", UDim2.new(0, 110, 0, STACK.musicHeight))
-    toggleButton.TextSize = 14
-
-    -- shrinks with the badge on small screens, and stays right under it
-    local scale = UITheme.autoScale(toggleButton, UITheme.HUD_DESIGN_WIDTH, UITheme.HUD_DESIGN_HEIGHT)
-    local function place()
-        toggleButton.Position = UDim2.new(0, UITheme.MARGIN, 0, STACK.top + (STACK.badgeHeight + STACK.gap) * scale.Scale)
+-- The leaderboard arrives sorted or not; only the top balance matters
+local function onLeaderboard(payload)
+    if not inMatch or finalStretch or type(payload.players) ~= "table" then return end
+    local top = 0
+    for _, entry in ipairs(payload.players) do
+        if type(entry) == "table" and type(entry.money) == "number" and entry.money > top then
+            top = entry.money
+        end
     end
-    scale:GetPropertyChangedSignal("Scale"):Connect(place)
-    place()
-
-    toggleButton.Activated:Connect(function()
-        musicMuted = not musicMuted
-        applyMute()
-        SettingsEvent:FireServer({ action = "SET", key = "musicMuted", value = musicMuted })
-    end)
+    if top >= MatchConfig.WIN_CONDITION * SoundConfig.FINAL_STRETCH then
+        finalStretch = true
+        setPlaylist("final")
+    end
 end
 
 -- ─────────────────────────────────────────
 -- REACTING TO THE SERVER
 -- ─────────────────────────────────────────
 
+local function stopCountdown()
+    -- never cancel the running thread itself (task.cancel would error)
+    if countdownThread and coroutine.running() ~= countdownThread then
+        task.cancel(countdownThread)
+    end
+    countdownThread = nil
+end
+
+-- One beep a second for the last COUNTDOWN_BEEPS seconds; the match start
+-- klaxon is the final "go"
+local function startCountdown()
+    stopCountdown()
+    countdownThread = task.spawn(function()
+        task.wait(math.max(MatchConfig.COUNTDOWN_DURATION - SoundConfig.COUNTDOWN_BEEPS, 0))
+        for _ = 1, SoundConfig.COUNTDOWN_BEEPS do
+            SoundPlayer.play("countdownTick")
+            task.wait(1)
+        end
+        countdownThread = nil
+    end)
+end
+
 local function onMatchEvent(payload)
     if type(payload) ~= "table" then return end
 
     if payload.action == "STATE_CHANGED" then
+        if payload.newState == GameState.COUNTDOWN then
+            startCountdown()
+            return
+        end
+        stopCountdown()
         if payload.newState == GameState.PLAYING then
             inMatch = true
+            finalStretch = false
             SoundPlayer.play("matchStart")
             setPlaylist("match")
         elseif payload.newState == GameState.WAITING then
             inMatch = false
+            finalStretch = false
             setPlaylist("lobby")
-        elseif payload.newState == GameState.ENDING and currentTrack then
+        elseif payload.newState == GameState.ENDING then
             -- quiet down so the win or lose sting is heard
-            fadeOutAndDestroy(currentTrack)
-            currentTrack = nil
-            currentPlaylist = nil
+            stopMusic()
         end
 
     elseif payload.action == "GAME_WON" then
@@ -180,6 +270,13 @@ local function onMatchEvent(payload)
 
     elseif payload.action == "EVENT_ANNOUNCE" and inMatch then
         SoundPlayer.play("eventSiren")
+
+    elseif payload.action == "EVENT_STARTED" and inMatch then
+        local name = SoundConfig.EVENT_SOUNDS[payload.eventId]
+        if name then SoundPlayer.play(name) end
+
+    elseif payload.action == "BLACKOUT_END" and inMatch then
+        SoundPlayer.play("powerRestored")
     end
 end
 
@@ -193,15 +290,28 @@ local function hookButton(instance : Instance)
 end
 
 function SoundController.init()
-    musicGroup = makeGroup("Music", SoundConfig.MUSIC_VOLUME)
-    sfxGroup   = makeGroup("SFX", 1)
+    for name in pairs(SoundConfig.GROUP_VOLUMES) do
+        groups[name] = SoundPlayer.getGroup(name)
+    end
 
-    buildToggle()
-    applyMute()
     startAmbience()
+    startWorldLoops()
     setPlaylist("lobby")
 
     MatchEvent.OnClientEvent:Connect(onMatchEvent)
+
+    LeaderboardEvent.OnClientEvent:Connect(function(payload)
+        if type(payload) == "table" and payload.action == "UPDATED" then
+            onLeaderboard(payload)
+        end
+    end)
+
+    -- any refusal the server reports gets the buzz
+    NotifyEvent.OnClientEvent:Connect(function(payload)
+        if type(payload) == "table" and payload.kind == "error" then
+            SoundPlayer.play("denied")
+        end
+    end)
 
     ProgressionEvent.OnClientEvent:Connect(function(payload)
         if type(payload) == "table" and payload.action == "XP_GAINED"
@@ -215,14 +325,6 @@ function SoundController.init()
             SoundPlayer.play("reward")
         end
     end)
-
-    SettingsEvent.OnClientEvent:Connect(function(payload)
-        if type(payload) == "table" and payload.action == "SETTINGS" and type(payload.settings) == "table" then
-            musicMuted = payload.settings.musicMuted == true
-            applyMute()
-        end
-    end)
-    SettingsEvent:FireServer({ action = "READY" })
 
     for _, descendant in ipairs(playerGui:GetDescendants()) do
         hookButton(descendant)

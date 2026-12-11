@@ -405,6 +405,7 @@ end
 local function announceAndActivate(event)
     MatchEvent:FireAllClients({
         action      = "EVENT_ANNOUNCE",
+        eventId     = event.id,
         eventName   = event.name,
         description = event.description,
         countdown   = MatchConfig.EVENT_WARNING_DURATION,
@@ -423,6 +424,8 @@ local function announceAndActivate(event)
         task.wait(MatchConfig.EVENT_WARNING_DURATION)
         pendingThreads[thread] = nil
         activateEvent(event)
+        -- the moment it hits (clients play the event's own sound)
+        MatchEvent:FireAllClients({ action = "EVENT_STARTED", eventId = event.id })
     end)
     pendingThreads[thread] = true
 end
