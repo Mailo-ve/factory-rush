@@ -141,6 +141,9 @@ local function buildRoad()
     strip.ScrollBarImageColor3 = COLORS.edge
     strip.Parent = window.body
     UITheme.list(strip, Enum.FillDirection.Horizontal, 10)
+    -- A ScrollingFrame clips at its edges, and card outlines (Border strokes)
+    -- draw outside the card, so leave room for them on every side
+    UITheme.padding(strip, 4)
 
     ScreenManager.register(ROAD_WINDOW, window.gui)
     window.close.Activated:Connect(function()
