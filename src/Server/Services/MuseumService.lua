@@ -245,7 +245,8 @@ function MuseumService.init()
     end
 
     for _, child in ipairs(exhibits:GetChildren()) do
-        if child:GetAttribute("MachineType") then
+        -- Only exhibits have a Stage; row signs also carry MachineType
+        if child:GetAttribute("Stage") then
             setupExhibit(child)
         elseif child.Name == "RowSign" then
             local machineType = child:GetAttribute("MachineType")
