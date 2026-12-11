@@ -5,7 +5,7 @@
 -- the placard text from MachineConfig and UpgradeConfig, so a balance change
 -- updates the museum by itself.
 -- Display only: no prompts, no income, nothing that grants value.
--- Does not: build the hall (tools/BuildMuseum.lua does, into workspace.MuseumScenery)
+-- Does not: build the hall (tools/generators/BuildMuseum.lua does, into workspace.MuseumScenery)
 --
 -- What it reads from MuseumScenery.Exhibits (all made by BuildMuseum.lua):
 --   Exhibit folders with attributes MachineType and Stage ("Stock", "A", "B"),

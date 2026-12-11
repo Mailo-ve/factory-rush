@@ -6,7 +6,7 @@ and keep part and light counts mobile-friendly.
 
 | # | Idea | Notes | Status |
 |---|------|-------|--------|
-| 1 | Industrial walkways between plots | Cracked concrete paths, yellow and black hazard stripes, rusted manhole covers, puddles, oil stains (decals are nearly free) | First pass built (`tools/BuildField.lua`) |
+| 1 | Industrial walkways between plots | Cracked concrete paths, yellow and black hazard stripes, rusted manhole covers, puddles, oil stains (decals are nearly free) | First pass built (`tools/generators/BuildField.lua`) |
 | 2 | Power lines | Tall wooden or steel poles along the paths, sagging cables (Beams are cheap), spark particles on transformers to echo the event power supplies | Later |
 | 3 | Junk piles near the fence | Scrap heaps, stacked barrels, broken crates, a burnt-out truck, tires. Fill the corners and match the Scrap currency | First pass built |
 | 4 | Centerpiece | Something tall everyone sees: smokestack with a smoke plume, a water tower, or a small Tesla coil like the lobby's that flashes when a world event starts | Later |

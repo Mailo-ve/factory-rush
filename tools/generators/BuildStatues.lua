@@ -287,3 +287,7 @@ print("BuildStatues: built " .. #built .. " models (" .. parts .. " parts): " ..
 if #skipped > 0 then
     print("BuildStatues: kept hand-made models: " .. table.concat(skipped, ", "))
 end
+
+-- Rojo syncs this file to ServerStorage.Generators as a ModuleScript, so it can be
+-- run from the command bar with: require(game.ServerStorage.Generators.BuildStatues:Clone())
+return true

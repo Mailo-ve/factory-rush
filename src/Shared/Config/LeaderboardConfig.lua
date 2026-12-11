@@ -12,7 +12,7 @@ return {
 
     -- one entry per board. `store` is the OrderedDataStore name; changing it
     -- starts that board empty. `part` is the board's name under
-    -- workspace.LobbyScenery.Boards (built by tools/BuildLobby_v2.lua).
+    -- workspace.LobbyScenery.Boards (built by tools/generators/BuildLobby_v2.lua).
     BOARDS = {
         { id = "wins",   store = "Leaderboard_Wins_v1",   part = "LeaderboardWins",
           title = "TOP WINS",    format = "count" },

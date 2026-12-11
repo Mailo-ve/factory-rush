@@ -1,6 +1,6 @@
 -- WorldConfig.lua
 -- Owns: movement speeds and the shape of the walkable world outside the field
--- SprintController reads the speeds and road zones; tools/BuildBounds.lua reads
+-- SprintController reads the speeds and road zones; tools/generators/BuildBounds.lua reads
 -- the same road zones to lay the asphalt, so the speed boost always matches the road.
 -- Layout plan: docs/MAP_LAYOUT.md and docs/map-layout.svg
 

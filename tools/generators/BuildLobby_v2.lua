@@ -959,7 +959,7 @@ end
 -- SKYLINE (far silhouettes so the lobby is not a lone box in the fog)
 ----------------------------------------------------------------------
 -- True if a tower footprint (world center x, z and its size) touches the walkable
--- world inside the edge (WorldConfig.BOUNDARY, built by tools/BuildBounds.lua).
+-- world inside the edge (WorldConfig.BOUNDARY, built by tools/generators/BuildBounds.lua).
 -- Towers there would stand in the play area, so the skyline skips them.
 -- (a Clone, because Studio caches required modules and would return an old copy)
 local WorldConfig = require(game:GetService("ReplicatedStorage").Shared.Config.WorldConfig:Clone())
@@ -1329,3 +1329,7 @@ end
 if not CONFIG.ONLY_CLEAR then
     print(" - Decorations: Workspace.LobbyScenery. Leaderboard frames: LobbyScenery.Boards. Future-feature markers: LobbyScenery.Slots.")
 end
+
+-- Rojo syncs this file to ServerStorage.Generators as a ModuleScript, so it can be
+-- run from the command bar with: require(game.ServerStorage.Generators.BuildLobby_v2:Clone())
+return true

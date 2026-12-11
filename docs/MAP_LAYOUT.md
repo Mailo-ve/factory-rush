@@ -23,7 +23,7 @@ road, the edge with its distant skyline, and the Machine Museum.
 4. **Edge** (built): see below.
 
 ## The edge
-Built by `tools/BuildBounds.lua` into `workspace.BoundsScenery`. The lines are in
+Built by `tools/generators/BuildBounds.lua` into `workspace.BoundsScenery`. The lines are in
 `WorldConfig.BOUNDARY`: x -400 to 340, z -320 to 320, plus the lobby to the east.
 - **Edge buildings**: three detailed designs repeat along the line with small changes in size and
   color, so the edge never looks like one copied block:
