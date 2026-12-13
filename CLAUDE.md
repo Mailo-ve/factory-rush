@@ -125,6 +125,9 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   server start from `StatueConfig` (rarest on the dais) and puts the statue shop prompt on
   `Exhibits.ShopCounter` through `StatueService.attachShopPrompt`. Museum and hall signs share
   `Server/Util/SignPlate`.
+- Placeholder lots: `tools/generators/BuildConstruction.lua` builds `workspace.ConstructionScenery`, fenced
+  construction sites (Disaster Lab, Scrapyard, Grandstand) and repair sites (city blocks) on the empty
+  lots from `docs/MAP_LAYOUT.md`. Remove a site from its `SITES` list and re-run once the real building is in.
 - The script deletes and rebuilds `LobbyScenery` and tagged Lighting objects each run. Tweak its
   CONFIG block and re-run for lobby changes instead of hand-editing generated parts, unless I ask.
 - Art direction: destroyed industrial city where people ran experiments and there is a war.
