@@ -41,6 +41,7 @@ ensureRemoteEvent(remoteEvents, "StatueEvent")
 ensureRemoteEvent(remoteEvents, "ProgressionEvent")
 ensureRemoteEvent(remoteEvents, "GuideEvent")
 ensureRemoteEvent(remoteEvents, "SettingsEvent")
+ensureRemoteEvent(remoteEvents, "TitleEvent")
 
 print("RemoteEventSetup: all RemoteEvents ready")
 

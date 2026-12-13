@@ -90,6 +90,10 @@ local function getProgressionService()
     return require(ServerScriptService.Server.Services.ProgressionService)
 end
 
+local function getTitleService()
+    return require(ServerScriptService.Server.Services.TitleService)
+end
+
 local function getLeaderboardService()
     return require(ServerScriptService.Server.Services.LeaderboardService)
 end
@@ -195,6 +199,9 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
     -- read before EconomyService.removePlayer below forgets this match's money
     if data and ParticipantService.isHuman(player) then
         data.lifetimeEarned = (data.lifetimeEarned or 0) + EconomyService.getEarned(player)
+        -- after wins and earnings are counted, so new titles show up now
+        getTitleService().recordMatchResult(player, isWinner)
+        getTitleService().refresh(player)
     end
 
     if data then

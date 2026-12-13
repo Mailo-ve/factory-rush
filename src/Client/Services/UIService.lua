@@ -13,6 +13,7 @@ local StarterGui        = game:GetService("StarterGui")
 local GameState     = require(ReplicatedStorage.Shared.State.GameState)
 local UIConfig      = require(ReplicatedStorage.Shared.Config.UIConfig)
 local MatchConfig   = require(ReplicatedStorage.Shared.Config.MatchConfig)
+local TitleConfig = require(ReplicatedStorage.Shared.Config.TitleConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local UITheme       = require(script.Parent.Parent.UITheme)
 local ScreenManager = require(script.Parent.ScreenManager)
@@ -147,6 +148,15 @@ local function startMatchTimer()
     end)
 end
 
+-- A player's title as a small colored RichText tag, or "" (bots have none)
+local function titleTag(userId : number?, size : number) : string
+    local p = userId and Players:GetPlayerByUserId(userId)
+    local title = p and p:GetAttribute("Title")
+    if not title then return "" end
+    local color = TitleConfig.TIER_COLORS[p:GetAttribute("TitleTier")] or COLORS.amber
+    return string.format('  <font size="%d" color="#%s">%s</font>', size, color:ToHex(), string.upper(title))
+end
+
 local function onLeaderboardUpdated(payload)
     for _, child in ipairs(ui.leaderboard:GetChildren()) do
         if child:IsA("Frame") and child ~= ui.leaderboardTemplate then
@@ -160,7 +170,8 @@ local function onLeaderboardUpdated(payload)
         row.Name = "Entry" .. rank
         row.LayoutOrder = rank
         row.Rank.Text = tostring(rank)
-        row.NameLabel.Text = entry.name
+        row.NameLabel.RichText = true
+        row.NameLabel.Text = entry.name .. titleTag(entry.userId, 10)
         row.Money.Text = formatShort(entry.earned or 0)
         if entry.userId == player.UserId then
             row.BackgroundTransparency = 0.2   -- your own row stands out
@@ -311,7 +322,8 @@ local function onStateChanged(payload)
             local entry = standings[i]
             row.Visible = entry ~= nil
             if entry then
-                row.Text = i .. ".  " .. entry.name .. "   " .. formatShort(entry.earned or 0) .. " earned"
+                row.RichText = true
+                row.Text = i .. ".  " .. entry.name .. titleTag(entry.userId, 12) .. "   " .. formatShort(entry.earned or 0) .. " earned"
                 row.TextColor3 = entry.userId == player.UserId and COLORS.tesla or COLORS.text
             end
         end

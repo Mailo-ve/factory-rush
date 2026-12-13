@@ -19,6 +19,7 @@ local StatueConfig = require(ReplicatedStorage.Shared.Config.StatueConfig)
 local StatueEvent  = ReplicatedStorage.Shared.RemoteEvents.StatueEvent
 
 local PlayerDataService   = require(ServerScriptService.Server.Services.PlayerDataService)
+local TitleService = require(ServerScriptService.Server.Services.TitleService)
 local CurrencyService     = require(ServerScriptService.Server.Services.CurrencyService)
 local ParticipantService  = require(ServerScriptService.Server.Services.ParticipantService)
 local StatueSpawnService  = require(ServerScriptService.Server.Services.StatueSpawnService)
@@ -99,6 +100,7 @@ function StatueService.buy(player : Player, statueId : string) : (boolean, strin
     data.statues.owned[statueId] = true
     PlayerDataService.save(player)
     AnalyticsLogger.scrapSpent(player, def.cost, statueId)
+    TitleService.refresh(player)   -- may unlock Collector
     return true, nil
 end
 

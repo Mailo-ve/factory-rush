@@ -6,6 +6,7 @@
 -- Later, cosmetic nameplates (roadmap) restyle this same plate.
 
 local Players           = game:GetService("Players")
+local TitleConfig = require(game:GetService("ReplicatedStorage").Shared.Config.TitleConfig)
 
 local UITheme = require(script.Parent.Parent.UITheme)
 
@@ -22,9 +23,10 @@ local function plateText(player : Player) : string
     local level = player:GetAttribute("Level")
     if not level then return "" end
     local title = player:GetAttribute("Title") or ""
+    local titleColor = TitleConfig.TIER_COLORS[player:GetAttribute("TitleTier")] or COLORS.amber
     -- RichText lets one label use two colors
     return string.format('<font color="#%s">LV %d</font>  <font color="#%s">%s</font>',
-        COLORS.tesla:ToHex(), level, COLORS.amber:ToHex(), string.upper(title))
+        COLORS.tesla:ToHex(), level, titleColor:ToHex(), string.upper(title))
 end
 
 local function attachPlate(player : Player, character : Model)

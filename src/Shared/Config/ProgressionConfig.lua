@@ -1,5 +1,5 @@
 -- ProgressionConfig.lua
--- Owns: XP amounts, the level curve, level-up rewards, and win titles
+-- Owns: XP amounts, the level curve and level-up rewards
 -- ProgressionService grants from this; Shared/Util/Progression does the math.
 -- Nothing here is code.
 
@@ -49,16 +49,5 @@ return {
     -- before any level uses it.
     MILESTONES = {},
 
-    -- ── Win titles ──────────────────────────────
-    -- Shown on the nameplate. Based on lifetime wins (savedWins), so they
-    -- need no saved field of their own. Must be sorted by wins, ascending.
-    TITLES = {
-        { wins = 0,   title = "Scrapper" },
-        { wins = 1,   title = "Mechanic" },
-        { wins = 10,  title = "Shift Boss" },
-        { wins = 25,  title = "Engineer" },
-        { wins = 50,  title = "Industrialist" },
-        { wins = 100, title = "Tycoon" },
-        { wins = 250, title = "Magnate" },
-    },
+    -- Titles (including the win ladder) live in TitleConfig.
 }

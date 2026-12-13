@@ -3,7 +3,6 @@
 --       player's level and title (attributes + leaderstats)
 -- Exposes: init, refresh, addXp, grantBonus, beginMatch, awardMatch, forgetMatch
 -- Saved data it uses: data.progression = { xp : number, lastBonusDay : number }
---                     (reads data.savedWins for the title)
 -- Does not: save by itself (the caller saves once, like CurrencyService),
 --           decide who won, or build UI
 --
@@ -24,6 +23,7 @@ local CurrencyService    = require(ServerScriptService.Server.Services.CurrencyS
 local InventoryService   = require(ServerScriptService.Server.Services.InventoryService)
 local ParticipantService = require(ServerScriptService.Server.Services.ParticipantService)
 local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
+local TitleService    = require(ServerScriptService.Server.Services.TitleService)
 
 -- lazy: MachineService sits in the match dependency chain
 local function getMachineService()
@@ -103,7 +103,7 @@ function ProgressionService.refresh(player : Player)
     local wins  = data.savedWins or 0
     player:SetAttribute("XP", data.progression.xp)
     player:SetAttribute("Level", level)
-    player:SetAttribute("Title", Progression.titleForWins(wins))
+    TitleService.refresh(player)   -- owns the Title attribute
     ensureStat(player, "Level").Value = level
     ensureStat(player, "Wins").Value  = wins
 end

@@ -52,6 +52,11 @@ local TEMPLATE = {
     -- Scrap from world crates (ScrapCrateService): day = UTC day of the
     -- counter, collected = Scrap taken that day (capped)
     scrapCrates        = { day = 0, collected = 0 },
+    -- titles (TitleService): the one shown, false = best win title
+    titles             = { equipped = false },
+    -- firstJoin: Unix time of the first visit (0 = not recorded yet);
+    -- win streaks count matches won in a row, bots included
+    stats              = { firstJoin = 0, winStreak = 0, bestWinStreak = 0 },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)

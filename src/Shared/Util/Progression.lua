@@ -73,15 +73,4 @@ function Progression.describeReward(reward) : string
     return reward.name or reward.kind
 end
 
--- Highest title whose win requirement is met
-function Progression.titleForWins(wins : number) : string
-    local title = ProgressionConfig.TITLES[1].title
-    for _, entry in ipairs(ProgressionConfig.TITLES) do
-        if wins >= entry.wins then
-            title = entry.title
-        end
-    end
-    return title
-end
-
 return Progression

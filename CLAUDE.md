@@ -40,7 +40,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   first before debugging the code.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
-  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard, ScrapCrate,
+  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard, ScrapCrate, Title,
   AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall), `Util/` (SignPlate),
   `Network/` (RemoteEvent
   setup and handlers),
@@ -171,7 +171,8 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 4. Cosmetics, in this order. Each one is earned with Scrap or unlocked on the level road:
    1. **Plot decor** (priority): flags, lamps, barrels, banners placed on your plot.
    2. **Victory effects**: what plays when you win (lightning strike, factory horn, sparks).
-   3. **Choosable titles**: pick from titles you have earned instead of the automatic one.
+   3. **Choosable titles** (done: `TitleService`, `TitleConfig`, TITLES window next to SETTINGS;
+      unlocks are computed from saved stats, never stored as a list).
    4. Later: trails, nameplate styles, and machine skins (most art per item, so last).
    Then lobby vendors for them.
 5. Leaderboard boards wired to real data (done: `LeaderboardService`, all-time wins and lifetime
