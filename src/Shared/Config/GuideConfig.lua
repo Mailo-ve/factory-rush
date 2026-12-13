@@ -30,7 +30,7 @@ return {
         },
         GOAL = {
             title = "RACE TO {win}",
-            body  = "First to {win} wins. Build more machines and keep upgrading.",
+            body  = "First to earn {win} wins. Spending never sets you back, so keep building and upgrading.",
             hideAfter = 12,   -- seconds; the last step clears itself
         },
     },

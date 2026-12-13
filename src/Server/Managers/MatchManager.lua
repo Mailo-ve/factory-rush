@@ -239,11 +239,11 @@ local function endMatch(winnerPlayer : Player?)
     for _, player in ipairs(finishedPlayers) do
         table.insert(standings, {
             name   = player.DisplayName,
-            money  = EconomyService.getMoney(player),
+            earned = EconomyService.getEarned(player),
             userId = player.UserId,
         })
     end
-    table.sort(standings, function(a, b) return a.money > b.money end)
+    table.sort(standings, function(a, b) return a.earned > b.earned end)
     local rankByUserId = {}
     for rank, entry in ipairs(standings) do
         rankByUserId[entry.userId] = rank

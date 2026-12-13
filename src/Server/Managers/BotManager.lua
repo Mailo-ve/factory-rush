@@ -223,19 +223,22 @@ local function findFallback(bot)
     return nil
 end
 
--- Buys Overdrive only while it reaches the win amount sooner. With
--- income i, money m, win W and relative gain g, banking takes (W-m)/i
--- and buying takes (W-m+cost)/(i*(1+g)); buying wins when
--- cost < (W-m)*g. So bots invest early and bank near the end.
+-- Buys Overdrive when it pays for itself before the race ends. The win is
+-- on money earned (e), so spending never sets a bot back; the only question
+-- is whether the extra income is worth more than the cost. With win W and
+-- relative gain g, the remaining race earns (W-e) more, and Overdrive adds
+-- about (W-e)*g of it, so it is worth buying when cost < (W-e)*g.
+-- Late in the race that stops being true and the money goes to repairs.
 local function findOverdrive(bot)
     local OverdriveService = getOverdriveService()
+    local EconomyService = getEconomyService()
     local cost = OverdriveService.getNextCost(bot)
-    local money = getEconomyService().getMoney(bot)
-    if not cost or money < cost then return nil end
+    if not cost or EconomyService.getMoney(bot) < cost then return nil end
 
     local bonus = OverdriveConfig.INCOME_BONUS_PER_LEVEL
     local gain  = bonus / (1 + bonus * OverdriveService.getLevel(bot))
-    if cost < (MatchConfig.WIN_CONDITION - money) * gain * OverdriveConfig.BOT_EAGERNESS then
+    local left  = MatchConfig.WIN_CONDITION - EconomyService.getEarned(bot)
+    if cost < left * gain * OverdriveConfig.BOT_EAGERNESS then
         return { action = "OVERDRIVE" }
     end
     return nil

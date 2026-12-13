@@ -4,7 +4,10 @@
 
 return {
     STARTING_MONEY          = 100,
-    WIN_CONDITION           = 1000000,  -- first to this amount wins
+    -- First to EARN this much in a match wins. Earned = money gained (income,
+    -- pickups, event rewards); spending does not lower it and the starting
+    -- money does not count, so buying is never a step back in the race.
+    WIN_CONDITION           = 1000000,
     MATCH_DURATION          = 600,      -- hard cap in seconds
     COUNTDOWN_DURATION      = 10,       -- seconds before match starts
     MIN_PLAYERS             = 2,        -- match won't start below this

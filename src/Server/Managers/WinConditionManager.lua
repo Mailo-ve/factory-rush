@@ -2,7 +2,7 @@
 -- Owns: win detection
 -- Exposes: startChecking, stopChecking
 -- Does not: modify money, end the match, update UI, save data
--- Note: calls EconomyService.getMoney() directly on its own tick
+-- Note: calls EconomyService.getEarned() directly on its own tick
 --       MatchManager listens to MatchEvent(GAME_WON) and handles everything after
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,21 +32,22 @@ local onWinnerFound = nil   -- callback set by startChecking
 -- PRIVATE FUNCTIONS
 -- ─────────────────────────────────────────
 
--- Checks every player's money against the win threshold
+-- Checks what every player has earned this match against the win threshold
+-- (earned, not money held: see MatchConfig.WIN_CONDITION)
 -- If any player has crossed it, fires GAME_WON and stops checking
 -- Returns true if a winner was found, false otherwise
 local function checkForWinner(players : {Player}) : boolean
     local EconomyService = getEconomyService()
 
     for _, player in ipairs(players) do
-        local money = EconomyService.getMoney(player)
+        local earned = EconomyService.getEarned(player)
 
-        if money >= MatchConfig.WIN_CONDITION then
+        if earned >= MatchConfig.WIN_CONDITION then
             for _, matchPlayer in ipairs(players) do
                 ParticipantService.fireClient(MatchEvent, matchPlayer, {
                     action      = "GAME_WON",
                     winnerName  = player.DisplayName,
-                    winnerMoney = money,
+                    winnerMoney = earned,
                 })
             end
             if onWinnerFound then

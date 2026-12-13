@@ -206,8 +206,8 @@ local function onLeaderboard(payload)
     if not inMatch or finalStretch or type(payload.players) ~= "table" then return end
     local top = 0
     for _, entry in ipairs(payload.players) do
-        if type(entry) == "table" and type(entry.money) == "number" and entry.money > top then
-            top = entry.money
+        if type(entry) == "table" and type(entry.earned) == "number" and entry.earned > top then
+            top = entry.earned
         end
     end
     if top >= MatchConfig.WIN_CONDITION * SoundConfig.FINAL_STRETCH then

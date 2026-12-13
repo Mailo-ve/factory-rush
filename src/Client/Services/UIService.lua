@@ -119,7 +119,8 @@ end
 local function onMoneyUpdated(payload)
     ui.moneyLabel.Text = formatMoney(payload.newBalance)
     ui.incomeLabel.Text = "+" .. formatMoney(payload.currentIncome) .. " " .. UIConfig.INCOME_LABEL
-    local progress = math.clamp(payload.newBalance / MatchConfig.WIN_CONDITION, 0, 1)
+    -- the bar tracks earnings, which is what wins (spending does not move it back)
+    local progress = math.clamp((payload.earned or 0) / MatchConfig.WIN_CONDITION, 0, 1)
     ui.goalFill.Size = UDim2.new(progress, 0, 1, 0)
 end
 
@@ -138,7 +139,7 @@ local function startMatchTimer()
                 ui.goalLabel.Text = "INCOME x" .. MatchConfig.ACCELERATOR_MULTIPLIER
                 ui.goalLabel.TextColor3 = COLORS.amber
             else
-                ui.goalLabel.Text = "GOAL " .. formatShort(MatchConfig.WIN_CONDITION)
+                ui.goalLabel.Text = "EARN " .. formatShort(MatchConfig.WIN_CONDITION)
                 ui.goalLabel.TextColor3 = COLORS.subtext
             end
             task.wait(0.5)
@@ -160,7 +161,7 @@ local function onLeaderboardUpdated(payload)
         row.LayoutOrder = rank
         row.Rank.Text = tostring(rank)
         row.NameLabel.Text = entry.name
-        row.Money.Text = formatShort(entry.money)
+        row.Money.Text = formatShort(entry.earned or 0)
         if entry.userId == player.UserId then
             row.BackgroundTransparency = 0.2   -- your own row stands out
             row.Rank.TextColor3 = COLORS.tesla
@@ -310,7 +311,7 @@ local function onStateChanged(payload)
             local entry = standings[i]
             row.Visible = entry ~= nil
             if entry then
-                row.Text = i .. ".  " .. entry.name .. "   " .. formatShort(entry.money)
+                row.Text = i .. ".  " .. entry.name .. "   " .. formatShort(entry.earned or 0) .. " earned"
                 row.TextColor3 = entry.userId == player.UserId and COLORS.tesla or COLORS.text
             end
         end
@@ -332,11 +333,11 @@ end
 local function onGameWon(payload)
     if payload.winnerName then
         ui.winLabel.Text = string.upper(payload.winnerName) .. " " .. string.upper(UIConfig.WIN_MESSAGE)
-        ui.winDetail.Text = "Reached " .. formatMoney(payload.winnerMoney)
+        ui.winDetail.Text = "Earned " .. formatMoney(payload.winnerMoney)
     else
         -- no winner name means the match hit its time limit
         ui.winLabel.Text = "TIME'S UP"
-        ui.winDetail.Text = "Nobody reached " .. formatShort(MatchConfig.WIN_CONDITION) .. " this time."
+        ui.winDetail.Text = "Nobody earned " .. formatShort(MatchConfig.WIN_CONDITION) .. " this time."
     end
 end
 

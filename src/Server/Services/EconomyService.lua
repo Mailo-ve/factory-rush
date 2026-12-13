@@ -45,6 +45,7 @@ local function fireMoneyUpdate(userId : number)
     ParticipantService.fireClient(EconomyEvent, data.player, {
         action        = "MONEY_UPDATED",
         newBalance    = data.money,
+        earned        = data.earned,   -- progress toward the win amount
         currentIncome = data.currentIncome,
     })
 end
@@ -56,14 +57,14 @@ local function fireLeaderboardUpdate()
     for _, data in pairs(playerEconomy) do
         table.insert(entries, {
             name   = data.player.DisplayName,
-            money  = data.money,
+            earned = data.earned,          -- the race is on earnings, so rows show this
             userId = data.player.UserId,   -- lets each client highlight its own row
         })
     end
 
-    -- Sort descending by money so the leading player is always first
+    -- Sort descending by earnings so the leading player is always first
     table.sort(entries, function(a, b)
-        return a.money > b.money
+        return a.earned > b.earned
     end)
 
     LeaderboardEvent:FireAllClients({
