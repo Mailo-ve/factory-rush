@@ -111,11 +111,16 @@ local function buildWindow()
     list.ScrollBarThickness = 6
     list.AutomaticCanvasSize = Enum.AutomaticSize.Y
     list.CanvasSize = UDim2.new()
+    -- the scrollbar gets its own lane instead of drawing over the rows
+    list.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
     list.Parent = window.body
     UITheme.list(list, Enum.FillDirection.Vertical, 6)
+    -- A ScrollingFrame clips at its edges and row outlines draw just outside
+    -- the row, so inset the rows to keep the outline visible (as the level road does)
+    UITheme.padding(list, 4)
 
     for i, def in ipairs(TitleConfig.TITLES) do
-        local row = UITheme.panel(list, def.id, UDim2.new(), UDim2.new(1, -10, 0, ROW_HEIGHT))
+        local row = UITheme.panel(list, def.id, UDim2.new(), UDim2.new(1, 0, 0, ROW_HEIGHT))
         row.LayoutOrder = i
         row.BackgroundColor3 = COLORS.panelLight
         UITheme.padding(row, 6)
