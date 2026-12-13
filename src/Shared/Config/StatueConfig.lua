@@ -86,7 +86,7 @@ return {
             name        = "Rivet Rob",
             description = "+5% Scrap from matches",
             rarity      = "Common",
-            cost        = 150,
+            cost        = 400,
             model       = "RivetRob",
             effects     = {
                 { type = "scrapMatchMultiplier", value = 1.05 },
@@ -97,7 +97,7 @@ return {
             name        = "Chimney Gargoyle",
             description = "Machines wear down 5% slower",
             rarity      = "Common",
-            cost        = 200,
+            cost        = 500,
             model       = "ChimneyGargoyle",
             effects     = {
                 { type = "maintenanceMultiplier", value = 0.95 },
@@ -108,7 +108,7 @@ return {
             name        = "Harvester Idol",
             description = "+5% Harvester income",
             rarity      = "Uncommon",
-            cost        = 400,
+            cost        = 1000,
             model       = "HarvesterIdol",
             effects     = {
                 { type = "incomeMultiplier", machineType = "Harvester", value = 1.05 },
@@ -119,7 +119,7 @@ return {
             name        = "Assembler Idol",
             description = "+5% Assembler income",
             rarity      = "Uncommon",
-            cost        = 500,
+            cost        = 1250,
             model       = "AssemblerIdol",
             effects     = {
                 { type = "incomeMultiplier", machineType = "Assembler", value = 1.05 },
@@ -130,7 +130,7 @@ return {
             name        = "Fabricator Idol",
             description = "+5% Fabricator income",
             rarity      = "Uncommon",
-            cost        = 600,
+            cost        = 1500,
             model       = "FabricatorIdol",
             effects     = {
                 { type = "incomeMultiplier", machineType = "Fabricator", value = 1.05 },
@@ -141,7 +141,7 @@ return {
             name        = "Foundry Foreman",
             description = "Machines break down 5% less often",
             rarity      = "Uncommon",
-            cost        = 700,
+            cost        = 1750,
             model       = "FoundryForeman",
             effects     = {
                 { type = "breakdownMultiplier", value = 0.95 },
@@ -152,7 +152,7 @@ return {
             name        = "Lucky Cog",
             description = "+10% resource cache payout",
             rarity      = "Rare",
-            cost        = 1200,
+            cost        = 3000,
             model       = "LuckyCog",
             effects     = {
                 { type = "resourceMultiplier", value = 1.10 },
@@ -163,7 +163,7 @@ return {
             name        = "Tesla Sentinel",
             description = "+15% Scrap from matches, +10% Scrap from the daily reward",
             rarity      = "Rare",
-            cost        = 1500,
+            cost        = 3750,
             model       = "TeslaSentinel",
             effects     = {
                 { type = "scrapMatchMultiplier", value = 1.15 },
@@ -175,7 +175,7 @@ return {
             name        = "Gilded Gear Idol",
             description = "+50% Scrap from the daily reward",
             rarity      = "Legendary",
-            cost        = 4000,
+            cost        = 10000,
             model       = "GildedGearIdol",
             effects     = {
                 { type = "scrapDailyMultiplier", value = 1.50 },

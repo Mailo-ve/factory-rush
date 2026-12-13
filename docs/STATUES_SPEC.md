@@ -36,19 +36,19 @@ saved-data field, so propose the plan and wait for a yes before phase 1.
 7. **Server decides everything.** Buying, equipping, bonus lookup and spawning the model are all
    server-side. The client only shows the shop and sends requests.
 
-## Starter catalog (all numbers are tunable in config)
+## Starter catalog (all numbers are tunable in config; prices raised about 2.5x in December 2026)
 
 | Id | Name | Rarity | Cost (Scrap) | Bonus |
 |----|------|--------|--------------|-------|
-| RivetRob | Rivet Rob | Common | 150 | +5% Scrap from matches |
-| ChimneyGargoyle | Chimney Gargoyle | Common | 200 | -5% maintenance decay rate |
-| HarvesterIdol | Harvester Idol | Uncommon | 400 | +5% Harvester income |
-| AssemblerIdol | Assembler Idol | Uncommon | 500 | +5% Assembler income |
-| FabricatorIdol | Fabricator Idol | Uncommon | 600 | +5% Fabricator income |
-| FoundryForeman | Foundry Foreman | Uncommon | 700 | -5% breakdown chance (a cost or time bonus came too late, since most buying happens before the reveal) |
-| TeslaSentinel | Tesla Sentinel | Rare | 1500 | +15% Scrap from matches, +10% from daily reward |
-| LuckyCog | Lucky Cog | Rare | 1200 | +10% resource cache payout (its own 10% cap) |
-| GildedGearIdol | Gilded Gear Idol | Legendary | 4000 | +50% Scrap from the daily reward (meta only) |
+| RivetRob | Rivet Rob | Common | 400 | +5% Scrap from matches |
+| ChimneyGargoyle | Chimney Gargoyle | Common | 500 | -5% maintenance decay rate |
+| HarvesterIdol | Harvester Idol | Uncommon | 1000 | +5% Harvester income |
+| AssemblerIdol | Assembler Idol | Uncommon | 1250 | +5% Assembler income |
+| FabricatorIdol | Fabricator Idol | Uncommon | 1500 | +5% Fabricator income |
+| FoundryForeman | Foundry Foreman | Uncommon | 1750 | -5% breakdown chance (a cost or time bonus came too late, since most buying happens before the reveal) |
+| TeslaSentinel | Tesla Sentinel | Rare | 3750 | +15% Scrap from matches, +10% from daily reward |
+| LuckyCog | Lucky Cog | Rare | 3000 | +10% resource cache payout (its own 10% cap) |
+| GildedGearIdol | Gilded Gear Idol | Legendary | 10000 | +50% Scrap from the daily reward (meta only) |
 
 Names are placeholders. Keep them industrial and a little ominous to match the lobby art direction.
 The statues stand on the `VictoryMachine` part in `workspace.PlotTemplate`. The bot statue is `ScrapBot` (cosmetic, not for sale). Caps are per effect type: `StatueConfig.EFFECT_CAPS`.
