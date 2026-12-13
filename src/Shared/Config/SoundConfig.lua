@@ -10,6 +10,8 @@
 return {
     -- ── Music (one track at a time, 2D, the player can mute it) ─────────
     MUSIC_FADE_SECONDS = 2,
+    MUSIC_WATCHDOG_SECONDS = 3,   -- how often to check the track is still playing
+    MUSIC_LOAD_TIMEOUT     = 15,  -- skip a track that has not loaded after this long
     MUSIC = {
         -- dark, slow: the ruined city between matches
         lobby = {
@@ -62,7 +64,7 @@ return {
         levelUp      = { id = 9048764753,  volume = 0.6 },                 -- bright orchestral hit (APM)
         reward       = { id = 9113728042,  volume = 0.6 },                 -- cash register: Scrap or rewards
         click        = { id = 88442833509532, volume = 0.35 },             -- every UI button
-        cashPickup   = { id = 9113849583,  volume = 0.6, world = true },   -- coins landing on concrete: a resource cache is collected
+        cashPickup   = { id = 137298617974043, volume = 0.6, world = true }, -- short rising reward chime (RBLXEssentials): a resource cache is collected
         countdownTick = { id = 9125540218, volume = 0.5 },                 -- short electronic beep: last seconds before a match
         denied       = { id = 9118805665,  volume = 0.25 },                -- one buzzy klaxon note: a purchase was refused
         breakdown    = { id = 9116654531,  volume = 0.6, world = true },   -- metal hits and rattles: a machine broke down
@@ -119,7 +121,10 @@ return {
     LOUD_MACHINE_TIER = 3,
 
     -- Machines below this tier make no build sound at all (Harvesters are
-    -- bought five at a time in the first seconds). Their "ready" and
-    -- upgrade sounds still play.
+    -- bought five at a time in the first seconds). Their "ready" sound
+    -- still plays.
     BUILD_SOUND_MIN_TIER = 2,
+    -- Same idea for upgrades: Harvesters get upgraded constantly, so only
+    -- machines of this tier or higher play the upgrade burst
+    UPGRADE_SOUND_MIN_TIER = 2,
 }

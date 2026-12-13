@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players           = game:GetService("Players")
 local StarterGui        = game:GetService("StarterGui")
+local TweenService      = game:GetService("TweenService")
 
 local GameState     = require(ReplicatedStorage.Shared.State.GameState)
 local UIConfig      = require(ReplicatedStorage.Shared.Config.UIConfig)
@@ -103,10 +104,12 @@ local function stopCountdownDisplay()
     countdownThread = nil
 end
 
-local function startCountdownDisplay(modifierText : string)
+-- secondsLeft comes from the server (late joiners get less than the full time)
+local function startCountdownDisplay(modifierText : string, secondsLeft : number?)
     stopCountdownDisplay()
     countdownThread = task.spawn(function()
-        for remaining = MatchConfig.COUNTDOWN_DURATION, 0, -1 do
+        local from = if type(secondsLeft) == "number" then secondsLeft else MatchConfig.COUNTDOWN_DURATION
+        for remaining = from, 0, -1 do
             setLobbyStatus("MATCH STARTS IN " .. remaining, modifierText, COLORS.tesla)
             task.wait(1)
         end
@@ -123,6 +126,39 @@ local function onMoneyUpdated(payload)
     -- the bar tracks earnings, which is what wins (spending does not move it back)
     local progress = math.clamp((payload.earned or 0) / MatchConfig.WIN_CONDITION, 0, 1)
     ui.goalFill.Size = UDim2.new(progress, 0, 1, 0)
+end
+
+-- "+$X" that rises out of the money label and fades: a one-off pickup or
+-- reward (MONEY_GAINED). Placed just past the end of the money text.
+local function showMoneyGain(amount : number)
+    local label = ui.moneyLabel
+    if not label or not label.Parent then return end
+
+    local gain = Instance.new("TextLabel")
+    gain.Name = "MoneyGain"
+    gain.BackgroundTransparency = 1
+    gain.Font = label.Font
+    gain.TextSize = 22
+    gain.TextColor3 = COLORS.amber
+    gain.TextStrokeTransparency = 0.4
+    gain.TextXAlignment = Enum.TextXAlignment.Left
+    gain.Text = "+" .. formatMoney(amount)
+    gain.Size = UDim2.new(0, 160, 0, 26)
+    local startX = label.Position.X.Offset + label.TextBounds.X + 10
+    gain.Position = UDim2.new(label.Position.X.Scale, startX, label.Position.Y.Scale, label.Position.Y.Offset + 2)
+    gain.ZIndex = label.ZIndex + 1
+    gain.Parent = label.Parent
+
+    local rise = TweenInfo.new(UIConfig.MONEY_GAIN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local tween = TweenService:Create(gain, rise, {
+        Position = gain.Position - UDim2.new(0, 0, 0, 18),
+        TextTransparency = 1,
+        TextStrokeTransparency = 1,
+    })
+    tween.Completed:Connect(function()
+        gain:Destroy()
+    end)
+    tween:Play()
 end
 
 -- Counts the match clock down on the client from the shared duration.
@@ -299,7 +335,7 @@ local function onStateChanged(payload)
         local modifier = payload.modifierName
             and (payload.modifierName .. ": " .. payload.modifierDescription)
             or "Get ready"
-        startCountdownDisplay(modifier)
+        startCountdownDisplay(modifier, payload.secondsLeft)
 
     elseif newState == GameState.PLAYING then
         queued = false
@@ -335,7 +371,7 @@ local function onStateChanged(payload)
         ui.lobbyStatus.Enabled = true
         setPlayerListVisible(true)
         if queued then
-            setLobbyStatus("IN QUEUE", "Waiting for players...", COLORS.tesla)
+            setLobbyStatus("IN QUEUE", "Next match starts soon...", COLORS.tesla)
         else
             showIdleStatus()
         end
@@ -359,14 +395,14 @@ local function onQueueStatus(payload)
     if payload.action == "QUEUE_JOINED" then
         queued = true
         setQueuePromptLabel(true)
-        setLobbyStatus("IN QUEUE", "Waiting for players...", COLORS.tesla)
+        setLobbyStatus("IN QUEUE", "Next match starts soon...", COLORS.tesla)
 
     elseif payload.action == "QUEUE_UPDATE" then
         -- a running countdown owns the card until it ends
         if countdownThread then return end
+        -- bots fill empty plots, so nobody ever waits on more players
         setLobbyStatus("IN QUEUE  " .. payload.count .. " / " .. payload.max,
-            payload.needed > 0 and ("Need " .. payload.needed .. " more to start") or "Starting soon",
-            COLORS.tesla)
+            "Next match starts soon...", COLORS.tesla)
 
     elseif payload.action == "QUEUE_LEFT" then
         queued = false
@@ -407,8 +443,11 @@ end
 
 local function connectEvents()
     EconomyEvent.OnClientEvent:Connect(function(payload)
-        if type(payload) == "table" and payload.action == "MONEY_UPDATED" then
+        if type(payload) ~= "table" then return end
+        if payload.action == "MONEY_UPDATED" then
             onMoneyUpdated(payload)
+        elseif payload.action == "MONEY_GAINED" and type(payload.amount) == "number" then
+            showMoneyGain(payload.amount)
         end
     end)
 

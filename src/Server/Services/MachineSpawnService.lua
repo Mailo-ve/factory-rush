@@ -243,7 +243,9 @@ function MachineSpawnService.updateUpgraded(
 
     local model = data.parts[padId]
     if not model or not model:IsA("Model") then return end
-    plotSound("upgrade", machineType, model.PrimaryPart)
+    if machineTier(machineType) >= SoundConfig.UPGRADE_SOUND_MIN_TIER then
+        plotSound("upgrade", machineType, model.PrimaryPart)
+    end
 
     MachineLook.applyUpgrade(model, branch)
 

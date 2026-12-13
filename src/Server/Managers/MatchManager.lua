@@ -45,6 +45,7 @@ local MatchManager = {}
 
 local currentState      = GameState.WAITING
 local countdownThread   = nil   -- task thread for pre-match countdown
+local countdownEndsAt   = 0     -- os.clock() when the countdown finishes, for late joiners
 local matchTimerThread  = nil   -- task thread for hard match time cap
 
 -- Players currently in the match, keyed by UserId for fast lookup
@@ -370,7 +371,8 @@ function MatchManager.beginCountdown()
     local queuedAtStart = QueueManager.getQueueSnapshot()
 
     ModifierManager.rollModifier()
-    transitionTo(GameState.COUNTDOWN, queuedAtStart)
+    countdownEndsAt = os.clock() + MatchConfig.COUNTDOWN_DURATION
+    transitionTo(GameState.COUNTDOWN, queuedAtStart, { secondsLeft = MatchConfig.COUNTDOWN_DURATION })
 
     countdownThread = task.spawn(function()
         task.wait(MatchConfig.COUNTDOWN_DURATION)
@@ -397,8 +399,20 @@ function MatchManager.isCountingDown() : boolean
     return currentState == GameState.COUNTDOWN
 end
 
+-- Someone queued mid-countdown: send the time actually left (and the
+-- modifier) so their screen ends when the server starts the match
 function MatchManager.notifyLateJoiner(player : Player)
-    MatchEvent:FireClient(player, { action = "STATE_CHANGED", newState = GameState.COUNTDOWN })
+    local payload = {
+        action      = "STATE_CHANGED",
+        newState    = GameState.COUNTDOWN,
+        secondsLeft = math.max(math.ceil(countdownEndsAt - os.clock()), 0),
+    }
+    local modifier = ModifierManager.getCurrentModifier()
+    if modifier then
+        payload.modifierName        = modifier.name
+        payload.modifierDescription = modifier.description
+    end
+    MatchEvent:FireClient(player, payload)
 end
 
 -- ─────────────────────────────────────────

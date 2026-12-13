@@ -164,6 +164,7 @@ EVENT_HANDLERS.Blackout = {
         data.fixedCount             = 0
         data.connections             = {}
         data.prompts                  = {}
+        data.glows                    = {}
 
         Lighting.Brightness     = 0.05
         Lighting.Ambient         = Color3.fromRGB(5, 5, 5)
@@ -187,13 +188,28 @@ EVENT_HANDLERS.Blackout = {
             prompt.Enabled                  = true
             table.insert(data.prompts, prompt)
 
+            -- A Highlight draws an outline (and a faint fill) around its
+            -- Adornee. AlwaysOnTop shows it through walls, so players can find
+            -- the generators in the dark. Removed once that one is fixed.
+            local glow = Instance.new("Highlight")
+            glow.Name                = "OutageGlow"
+            glow.Adornee             = supply
+            glow.OutlineColor        = event.generatorGlowColor
+            glow.FillColor           = event.generatorGlowColor
+            glow.FillTransparency    = 0.75
+            glow.OutlineTransparency = 0
+            glow.DepthMode           = Enum.HighlightDepthMode.AlwaysOnTop
+            glow.Parent              = supply
+            table.insert(data.glows, glow)
+
             local claimed = false
             local connection = prompt.Triggered:Connect(function(player : Player)
                 if claimed then return end
                 claimed = true
                 prompt.Enabled = false
+                glow:Destroy()
 
-                EconomyService.addMoney(player, event.generatorReward)
+                EconomyService.addMoney(player, event.generatorReward, true)
                 MatchEvent:FireAllClients({
                     action     = "BLACKOUT_SUPPLY_FIXED",
                     playerName = player.DisplayName,
@@ -225,6 +241,9 @@ EVENT_HANDLERS.Blackout = {
         end
         for _, prompt in ipairs(data.prompts) do
             prompt.Enabled = false
+        end
+        for _, glow in ipairs(data.glows) do
+            glow:Destroy()   -- already gone if that generator was fixed; Destroy twice is harmless
         end
 
         MatchEvent:FireAllClients({ action = "BLACKOUT_END" })

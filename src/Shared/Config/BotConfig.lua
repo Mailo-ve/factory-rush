@@ -6,7 +6,7 @@ return {
     ENABLED             = true,
 
     -- ── When bots join ────────────────────────────────────────────────────
-    FILL_WAIT           = 8,    -- seconds a queue below MIN_PLAYERS waits before bots fill it
+    FILL_WAIT           = 0,    -- seconds a queue below MIN_PLAYERS waits before the countdown starts (bots fill it at the end)
     TARGET_MATCH_SIZE   = 4,    -- bots top a match up to this many participants (humans + bots)
 
     -- ── Identity ──────────────────────────────────────────────────────────

@@ -27,6 +27,8 @@ return {
         duration              = 30,
         generatorReward       = 25000,
         generatorHoldDuration = 3,
+        -- neon outline on each unfixed generator, visible through walls
+        generatorGlowColor    = Color3.fromRGB(60, 180, 255),
     },
     {
         id           = "FloorIsLava",

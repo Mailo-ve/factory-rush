@@ -34,6 +34,7 @@ local SoundController = {}
 
 local groups = {}   -- name -> SoundGroup
 local currentTrack : Sound? = nil
+local trackStartedAt = 0   -- os.clock() when currentTrack began, for the watchdog
 local currentPlaylist : string? = nil
 local trackIndex = 0
 local inMatch = false
@@ -170,6 +171,7 @@ local function startTrack(id : number)
     sound:Play()
     TweenService:Create(sound, TweenInfo.new(SoundConfig.MUSIC_FADE_SECONDS), { Volume = 1 }):Play()
     currentTrack = sound
+    trackStartedAt = os.clock()
 end
 
 function playNextTrack()
@@ -191,6 +193,27 @@ local function setPlaylist(name : string)
     local playlist = SoundConfig.MUSIC[name]
     trackIndex = math.random(1, #playlist) - 1
     playNextTrack()
+end
+
+-- Backup for Ended: it does not always fire (a track that never loads never
+-- "ends", and a dropped event would leave the playlist silent for the rest
+-- of the match). Every few seconds, if the current track has stopped or has
+-- not started within MUSIC_LOAD_TIMEOUT, move on to the next one.
+local function startMusicWatchdog()
+    task.spawn(function()
+        while true do
+            task.wait(SoundConfig.MUSIC_WATCHDOG_SECONDS)
+            local track = currentTrack
+            if currentPlaylist and track then
+                local age = os.clock() - trackStartedAt
+                local finished = track.IsLoaded and not track.IsPlaying
+                local stuck = not track.IsLoaded and age > SoundConfig.MUSIC_LOAD_TIMEOUT
+                if (finished or stuck) and age > SoundConfig.MUSIC_FADE_SECONDS then
+                    playNextTrack()
+                end
+            end
+        end
+    end)
 end
 
 local function stopMusic()
@@ -230,10 +253,11 @@ end
 
 -- One beep a second for the last COUNTDOWN_BEEPS seconds; the match start
 -- klaxon is the final "go"
-local function startCountdown()
+local function startCountdown(secondsLeft : number?)
     stopCountdown()
     countdownThread = task.spawn(function()
-        task.wait(math.max(MatchConfig.COUNTDOWN_DURATION - SoundConfig.COUNTDOWN_BEEPS, 0))
+        local total = if type(secondsLeft) == "number" then secondsLeft else MatchConfig.COUNTDOWN_DURATION
+        task.wait(math.max(total - SoundConfig.COUNTDOWN_BEEPS, 0))
         for _ = 1, SoundConfig.COUNTDOWN_BEEPS do
             SoundPlayer.play("countdownTick")
             task.wait(1)
@@ -247,7 +271,7 @@ local function onMatchEvent(payload)
 
     if payload.action == "STATE_CHANGED" then
         if payload.newState == GameState.COUNTDOWN then
-            startCountdown()
+            startCountdown(payload.secondsLeft)
             return
         end
         stopCountdown()
@@ -297,6 +321,7 @@ function SoundController.init()
     startAmbience()
     startWorldLoops()
     setPlaylist("lobby")
+    startMusicWatchdog()
 
     MatchEvent.OnClientEvent:Connect(onMatchEvent)
 

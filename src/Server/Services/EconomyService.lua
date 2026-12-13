@@ -161,7 +161,9 @@ end
 
 -- Adds a non-negative amount to the player's money balance
 -- Fires MONEY_UPDATED to client
-function EconomyService.addMoney(player : Player, amount : number)
+-- showGain: also flash "+$X" next to the player's money (one-off pickups and
+-- rewards; income ticks leave it off or the HUD would flash every second)
+function EconomyService.addMoney(player : Player, amount : number, showGain : boolean?)
     assert(amount >= 0, "EconomyService.addMoney: amount must be non-negative, got: " .. amount)
     local data = playerEconomy[player.UserId]
     assert(data, "EconomyService.addMoney: player not initialized: " .. player.DisplayName)
@@ -169,6 +171,12 @@ function EconomyService.addMoney(player : Player, amount : number)
     data.money  = data.money + math.floor(amount)
     data.earned = data.earned + math.floor(amount)
     fireMoneyUpdate(player.UserId)
+    if showGain then
+        ParticipantService.fireClient(EconomyEvent, player, {
+            action = "MONEY_GAINED",
+            amount = math.floor(amount),
+        })
+    end
 end
 
 -- Attempts to deduct an amount from the player's money balance

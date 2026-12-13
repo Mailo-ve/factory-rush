@@ -9,14 +9,14 @@ return {
     -- money does not count, so buying is never a step back in the race.
     WIN_CONDITION           = 1000000,
     MATCH_DURATION          = 600,      -- hard cap in seconds
-    COUNTDOWN_DURATION      = 10,       -- seconds before match starts
+    COUNTDOWN_DURATION      = 15,       -- seconds before match starts (begins as soon as one player queues)
     MIN_PLAYERS             = 2,        -- match won't start below this
     MAX_PLAYERS             = 8,
     ECONOMY_TICK_RATE       = 1,        -- seconds between income ticks
     LEADERBOARD_TICK_RATE   = 1,        -- seconds between leaderboard updates
     ACCELERATOR_START       = 440,      -- seconds at which economy accelerates
     ACCELERATOR_MULTIPLIER  = 2.0,      -- income multiplier after accelerator
-    EVENT_INTERVAL = 180,  -- seconds between mid-match events, ~3 minutes
+    EVENT_INTERVAL = 120,  -- seconds between mid-match events (3 per ~7-minute match)
     EVENT_WARNING_DURATION = 5,  -- seconds between announcement and an event actually starting
     -- Scrap (persistent soft currency) for humans who are still in the match
     -- when it ends, bots-only matches included. Leaving early earns nothing.

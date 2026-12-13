@@ -92,7 +92,7 @@ local function createNode(
         -- the prompt shows the base payout; a statue bonus is the collector's own
         local StatueService = require(ServerScriptService.Server.Services.StatueService)
         getEconomyService().addMoney(player, math.floor(
-            payout * StatueService.getMultiplier(player, "resourceMultiplier")))
+            payout * StatueService.getMultiplier(player, "resourceMultiplier")), true)
         -- played at the spawn point, not the node: a Sound dies with its
         -- parent, and the node is destroyed right below
         SoundPlayer.playAt("cashPickup", spawnPoint)
