@@ -145,7 +145,7 @@ function DailyRewardService.init()
     prompt.ActionText            = "Open"
     prompt.ObjectText            = "Daily Reward"
     prompt.KeyboardKeyCode       = Enum.KeyCode.E
-    prompt.MaxActivationDistance = PlotConfig.PROMPT_DISTANCE
+    prompt.MaxActivationDistance = PlotConfig.VENDOR_PROMPT_DISTANCE
     prompt.HoldDuration          = PlotConfig.PROMPT_HOLD_DURATION
     prompt.RequiresLineOfSight   = false
     prompt.Parent                = host

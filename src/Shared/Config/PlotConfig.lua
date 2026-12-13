@@ -47,6 +47,9 @@ return {
 
     -- ── ProximityPrompt settings ──────────────────────────────────────────
     PROMPT_DISTANCE = 8,            -- studs, how close player must be
+    -- Lobby vendors and the queue gate are big kiosks, and the distance is
+    -- measured from the part's center, so they need a longer reach than pads
+    VENDOR_PROMPT_DISTANCE = 16,
     PROMPT_HOLD_DURATION = 0,       -- seconds held before triggering                                    -- 0 = instant on press
 
     -- ── Empty pad prompt text ─────────────────────────────────────────────

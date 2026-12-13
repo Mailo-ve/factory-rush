@@ -51,7 +51,7 @@ local function broadcastQueueStatus()
     local count = getQueueCount()
 
     if queuePrompt then
-        queuePrompt.ObjectText = "Waiting for players — "
+        queuePrompt.ObjectText = "Players queued — "
             .. count .. "/" .. MatchConfig.MAX_PLAYERS
     end
 
@@ -176,9 +176,9 @@ function QueueManager.init()
 
     queuePrompt = Instance.new("ProximityPrompt")
     queuePrompt.ActionText            = "Join Queue"
-    queuePrompt.ObjectText            = "Waiting for players — 0/" .. MatchConfig.MAX_PLAYERS
+    queuePrompt.ObjectText            = "Players queued — 0/" .. MatchConfig.MAX_PLAYERS
     queuePrompt.KeyboardKeyCode       = Enum.KeyCode.E
-    queuePrompt.MaxActivationDistance = PlotConfig.PROMPT_DISTANCE
+    queuePrompt.MaxActivationDistance = PlotConfig.VENDOR_PROMPT_DISTANCE
     queuePrompt.HoldDuration          = PlotConfig.PROMPT_HOLD_DURATION
     queuePrompt.Parent                = queueArea
 

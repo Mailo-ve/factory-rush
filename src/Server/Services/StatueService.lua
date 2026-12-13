@@ -253,7 +253,7 @@ function StatueService.attachShopPrompt(host : BasePart, objectText : string) : 
     prompt.ActionText            = "Browse"
     prompt.ObjectText            = objectText
     prompt.KeyboardKeyCode       = Enum.KeyCode.E
-    prompt.MaxActivationDistance = PlotConfig.PROMPT_DISTANCE
+    prompt.MaxActivationDistance = PlotConfig.VENDOR_PROMPT_DISTANCE
     prompt.HoldDuration          = PlotConfig.PROMPT_HOLD_DURATION
     prompt.RequiresLineOfSight   = false
     prompt.Parent                = host
