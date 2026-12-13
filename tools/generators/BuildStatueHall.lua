@@ -243,9 +243,10 @@ local function buildFacade(root, lights)
     part(f, "Entablature", 0, 18, pz, 44, 3, 7, Enum.Material.Limestone, C.stone)
     local sign = part(f, "FacadeSign", 0, 18.4, pz + 3.55, 24, 2.2, 0.1, Enum.Material.SmoothPlastic, C.dark)
     facadeSign(sign, "STATUE HALL")
-    -- triangular pediment from two wedges meeting in the middle (high side toward x = 0)
-    part(f, "Pediment", -11, 21, pz, 7, 5, 22, Enum.Material.Limestone, C.stone, nil, "WedgePart", yaw(-90))
-    part(f, "Pediment", 11, 21, pz, 7, 5, 22, Enum.Material.Limestone, C.stone, nil, "WedgePart", yaw(90))
+    -- triangular pediment from two wedges meeting in the middle. A wedge is
+    -- tall at its +Z end, so each is turned to point +Z at x = 0.
+    part(f, "Pediment", -11, 21, pz, 7, 5, 22, Enum.Material.Limestone, C.stone, nil, "WedgePart", yaw(90))
+    part(f, "Pediment", 11, 21, pz, 7, 5, 22, Enum.Material.Limestone, C.stone, nil, "WedgePart", yaw(-90))
 
     -- door frame and red banners on the front wall
     for _, s in ipairs({ -1, 1 }) do
