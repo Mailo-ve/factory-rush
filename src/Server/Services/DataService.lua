@@ -49,6 +49,9 @@ local TEMPLATE = {
     guide              = { completed = false, veteranChecked = false },
     -- player options (SettingsService); the client applies them
     settings           = { musicMuted = false, sfxMuted = false, ambienceMuted = false },
+    -- Scrap from world crates (ScrapCrateService): day = UTC day of the
+    -- counter, collected = Scrap taken that day (capped)
+    scrapCrates        = { day = 0, collected = 0 },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)

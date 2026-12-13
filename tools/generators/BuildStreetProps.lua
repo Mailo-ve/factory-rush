@@ -22,6 +22,7 @@ local CONFIG = {
     ROAD_MARGIN = 3,      -- distance kept from the road
     PARKED_STEP = 30,     -- spacing of parking spots along the outer side of the road
     PARKED_CHANCE = 0.45, -- chance a parking spot gets a car
+    CRATE_SPOTS = 14,     -- markers where ScrapCrateService can put a Scrap crate
     FENCE_X     = 214,    -- just outside the fence and its posts
     FENCE_Z     = 134,
 }
@@ -263,7 +264,7 @@ for _, k in ipairs(KINDS) do kindByName[k.name] = k end
 local count = 0
 
 -- Places one cluster if the ground there is open and clear. Returns true if it did.
-local function tryPlace(kind, x, z, yaw, allowNearRoad)
+local function tryPlace(kind, x, z, yaw, allowNearRoad, parent)
     local reach = kind.half.Magnitude + CONFIG.CLEARANCE
     if not inPlayArea(x, z) or not farFromOthers(x, z) then return false end
     if not allowNearRoad and nearRoad(x, z, reach + CONFIG.ROAD_MARGIN) then return false end
@@ -277,7 +278,7 @@ local function tryPlace(kind, x, z, yaw, allowNearRoad)
     local m = Instance.new("Model")
     m.Name = kind.name
     BUILD[kind.name](m, f)
-    m.Parent = root
+    m.Parent = parent or root
     table.insert(placed, Vector2.new(x, z))
     count += 1
     return true
@@ -314,6 +315,36 @@ while count < CONFIG.CLUSTERS + parked and attempts < CONFIG.ATTEMPTS do
     tryPlace(pickKind(), rng:NextNumber(B.WEST_X, B.EAST_X), rng:NextNumber(B.NORTH_Z, -B.NORTH_Z), rng:NextNumber(0, 360), false)
 end
 
+-- Pass 3: invisible crate spot markers (ScrapCrateService spawns crates on
+-- them). Placed last, in leftover open ground, so a crate never sits inside
+-- a prop. The service finds them at StreetPropsScenery.CrateSpots.
+local spotsFolder = Instance.new("Folder")
+spotsFolder.Name = "CrateSpots"
+spotsFolder.Parent = root
+local spotKind = { name = "crateSpot", half = Vector2.new(2.5, 2.5) }
+function BUILD.crateSpot(m, f)
+    local p = makePart(m, "CrateSpot", f * CFrame.new(0, 0.1, 0), Vector3.new(3, 0.2, 3),
+        Enum.Material.SmoothPlastic, C.stripe)
+    p.Transparency = 1
+    p.CanCollide = false
+    p.CanQuery = false
+    p.CanTouch = false
+end
+local spotCount, spotTries = 0, 0
+while spotCount < CONFIG.CRATE_SPOTS and spotTries < CONFIG.ATTEMPTS do
+    spotTries += 1
+    if tryPlace(spotKind, rng:NextNumber(B.WEST_X, B.EAST_X), rng:NextNumber(B.NORTH_Z, -B.NORTH_Z), rng:NextNumber(0, 360), false, spotsFolder) then
+        spotCount += 1
+    end
+end
+-- flatten: the service wants the marker parts directly in CrateSpots
+for i, m in ipairs(spotsFolder:GetChildren()) do
+    local p = m:FindFirstChild("CrateSpot")
+    p.Name = "CrateSpot" .. i
+    p.Parent = spotsFolder
+    m:Destroy()
+end
+
 root.Parent = workspace
 
 if recording then
@@ -322,6 +353,7 @@ end
 
 print(string.format("BuildStreetProps: placed %d clusters (%d parked cars, %d parts) in workspace.StreetPropsScenery",
     count, parked, partCount))
+print(string.format("BuildStreetProps: %d crate spots", spotCount))
 
 -- Rojo syncs this file to ServerStorage.Generators as a ModuleScript (see CLAUDE.md).
 return true

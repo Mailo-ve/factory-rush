@@ -40,7 +40,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   first before debugging the code.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
-  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard,
+  KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard, ScrapCrate,
   AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall), `Util/` (SignPlate),
   `Network/` (RemoteEvent
   setup and handlers),
@@ -128,6 +128,9 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 - Placeholder lots: `tools/generators/BuildConstruction.lua` builds `workspace.ConstructionScenery`, fenced
   construction sites (Disaster Lab, Scrapyard, Grandstand) and repair sites (city blocks) on the empty
   lots from `docs/MAP_LAYOUT.md`. Remove a site from its `SITES` list and re-run once the real building is in.
+- Street props: `tools/generators/BuildStreetProps.lua` builds `workspace.StreetPropsScenery` (parked cars,
+  bins, crates, drums, roadworks) on clear ground. Run it last, after the other generators. It also makes
+  `StreetPropsScenery.CrateSpots`, the markers where `ScrapCrateService` spawns Scrap crates (daily cap per player).
 - The script deletes and rebuilds `LobbyScenery` and tagged Lighting objects each run. Tweak its
   CONFIG block and re-run for lobby changes instead of hand-editing generated parts, unless I ask.
 - Art direction: destroyed industrial city where people ran experiments and there is a war.
