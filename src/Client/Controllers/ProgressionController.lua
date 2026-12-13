@@ -30,6 +30,13 @@ local POPUP_DURATION = 2.6    -- how long each level-up popup stays
 local ROAD_AHEAD     = 25     -- levels shown past the current one
 local ROAD_BEHIND    = 2      -- reached levels still shown, for context
 local CARD_WIDTH     = 120
+local ICON_SIZE      = 48
+-- Picture under each level road card's rewards, by reward kind. Placeholder
+-- Creator Store icons (rbxthumb shows an asset's image); swap in our own art.
+local REWARD_ICONS = {
+    scrap = "rbxthumb://type=Asset&id=183390140&w=150&h=150",    -- gear
+    item  = "rbxthumb://type=Asset&id=9687658780&w=150&h=150",   -- key
+}
 local ROAD_WINDOW    = "LevelRoad"
 
 local ProgressionController = {}
@@ -249,6 +256,27 @@ local function buildRoadCard(level : number, state : string, fraction : number)
     rewards.Size = UDim2.new(1, 0, 1, -76)
     rewards.TextWrapped = true
     rewards.TextYAlignment = Enum.TextYAlignment.Top
+
+    -- One picture per card: a key level shows the key, otherwise Scrap
+    local iconKind = nil
+    for _, reward in ipairs(Progression.rewardsForLevel(level)) do
+        if reward.kind == "item" or not iconKind then
+            iconKind = reward.kind
+        end
+    end
+    if iconKind and REWARD_ICONS[iconKind] then
+        local icon = Instance.new("ImageLabel")
+        icon.Name = "Icon"
+        icon.BackgroundTransparency = 1
+        icon.Image = REWARD_ICONS[iconKind]
+        icon.ImageColor3 = milestone and COLORS.amber or COLORS.text
+        icon.ImageTransparency = state == "reached" and 0.5 or 0
+        icon.ScaleType = Enum.ScaleType.Fit
+        icon.AnchorPoint = Vector2.new(0.5, 1)
+        icon.Position = UDim2.new(0.5, 0, 1, -44)
+        icon.Size = UDim2.new(0, ICON_SIZE, 0, ICON_SIZE)
+        icon.Parent = card
+    end
 
     local status = UITheme.label(card, "Status", "", FONTS.header, 15, COLORS.subtext)
     status.Position = UDim2.new(0, 0, 1, -22)
