@@ -63,6 +63,15 @@ local function buildLobbyStatus()
     subtitle.Position = UDim2.new(0, 0, 0, 26)
     subtitle.Size = UDim2.new(1, 0, 0, 20)
     subtitle.TextWrapped = true
+
+    -- live event strip under the card (LiveEventController fills and shows it).
+    -- A child of the card, so it scales and hides with it.
+    local banner = UITheme.panel(card, "EventBanner", UDim2.new(0.5, 0, 1, 14), UDim2.new(1, 16, 0, 28))
+    banner.AnchorPoint = Vector2.new(0.5, 0)
+    banner.BackgroundColor3 = COLORS.amber
+    banner.Visible = false
+    local bannerText = UITheme.label(banner, "Label", "", FONTS.header, 16, COLORS.panel)
+    bannerText.Size = UDim2.new(1, 0, 1, 0)
 end
 
 -- ─────────────────────────────────────────
@@ -248,7 +257,13 @@ local function buildWinScreen()
     local footer = UITheme.label(card, "Footer", "Back to the lobby in a moment...", FONTS.body, 14, COLORS.subtext)
     footer.AnchorPoint = Vector2.new(0, 1)
     footer.Position = UDim2.new(0, 0, 1, 0)
-    footer.Size = UDim2.new(1, 0, 0, 20)
+    footer.Size = UDim2.new(0.6, 0, 0, 20)
+
+    -- shown by SocialPromptController when this player can send invites
+    local invite = UITheme.button(card, "InviteButton", "INVITE FRIENDS", "tesla", UDim2.new(0, 200, 0, 34))
+    invite.AnchorPoint = Vector2.new(1, 1)
+    invite.Position = UDim2.new(1, 0, 1, 4)
+    invite.Visible = false
 end
 
 -- ─────────────────────────────────────────

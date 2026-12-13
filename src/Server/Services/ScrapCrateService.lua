@@ -15,6 +15,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local ScrapCrateConfig = require(ReplicatedStorage.Shared.Config.ScrapCrateConfig)
 local SoundPlayer      = require(ReplicatedStorage.Shared.Util.SoundPlayer)
+local ScrapBoost       = require(ReplicatedStorage.Shared.Util.ScrapBoost)
 
 local PlayerDataService   = require(ServerScriptService.Server.Services.PlayerDataService)
 local CurrencyService     = require(ServerScriptService.Server.Services.CurrencyService)
@@ -26,6 +27,11 @@ local ScrapCrateService = {}
 local spots : { BasePart } = {}
 local occupied : { [BasePart]: boolean } = {}
 local rng = Random.new()
+
+-- A Scrap boost event scales the crate amounts and the daily cap together
+local function dailyCap() : number
+    return ScrapBoost.apply(ScrapCrateConfig.DAILY_CAP)
+end
 
 local function getToday() : number
     return os.time() // ScrapCrateConfig.DAY_LENGTH
@@ -103,7 +109,7 @@ local function remainingToday(record) : number
         record.day = today
         record.collected = 0
     end
-    return ScrapCrateConfig.DAILY_CAP - record.collected
+    return dailyCap() - record.collected
 end
 
 local function onTriggered(player : Player, crate : Model, spot : BasePart, state)
@@ -121,7 +127,7 @@ local function onTriggered(player : Player, crate : Model, spot : BasePart, stat
 
     -- 1. mark the crate opened and record the Scrap (see header)
     state.opened = true
-    local amount = math.min(rng:NextInteger(ScrapCrateConfig.SCRAP_MIN, ScrapCrateConfig.SCRAP_MAX), left)
+    local amount = math.min(ScrapBoost.apply(rng:NextInteger(ScrapCrateConfig.SCRAP_MIN, ScrapCrateConfig.SCRAP_MAX)), left)
     record.collected += amount
 
     -- 2. grant and save once
@@ -130,7 +136,7 @@ local function onTriggered(player : Player, crate : Model, spot : BasePart, stat
     PlayerDataService.save(player)
 
     NotificationService.notify(player, format(ScrapCrateConfig.GRANT_TEXT, {
-        amount = amount, today = record.collected, cap = ScrapCrateConfig.DAILY_CAP,
+        amount = amount, today = record.collected, cap = dailyCap(),
     }), "info")
     -- the spot marker stays, so the sound is not cut off when the crate goes
     SoundPlayer.playAt(ScrapCrateConfig.OPEN_SOUND, spot)

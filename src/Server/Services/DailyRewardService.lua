@@ -23,6 +23,7 @@ local InventoryService  = require(ServerScriptService.Server.Services.InventoryS
 local StatueService     = require(ServerScriptService.Server.Services.StatueService)
 local ProgressionConfig = require(ReplicatedStorage.Shared.Config.ProgressionConfig)
 local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
+local ScrapBoost      = require(ReplicatedStorage.Shared.Util.ScrapBoost)
 
 -- lazy: ProgressionService requires MachineService, which this file has
 -- no reason to load at boot
@@ -111,7 +112,7 @@ function DailyRewardService.claim(player : Player) : (boolean, string?)
     --    save covers everything. Otherwise save once here.
     -- the equipped statue can boost the Scrap part (not the item)
     local reward = DailyRewardConfig.REWARDS[getRewardIndex(streak)]
-    local scrap  = math.floor(reward.scrap * StatueService.getEquippedMultiplier(player, "scrapDailyMultiplier"))
+    local scrap  = ScrapBoost.apply(math.floor(reward.scrap * StatueService.getEquippedMultiplier(player, "scrapDailyMultiplier")))
     CurrencyService.add(player, DailyRewardConfig.CURRENCY_ID, scrap)
     AnalyticsLogger.scrapGained(player, scrap, Enum.AnalyticsEconomyTransactionType.TimedReward.Name, "DailyReward")
     getProgressionService().grantBonus(player, ProgressionConfig.XP_FOR_DAILY_CLAIM, "Daily reward")

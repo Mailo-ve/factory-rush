@@ -37,6 +37,10 @@ local SoundController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.SoundController)
 local SettingsController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.SettingsController)
+local SocialPromptController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.SocialPromptController)
+local LiveEventController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.LiveEventController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -69,3 +73,7 @@ SoundController.init()
 
 -- after SoundController: the saved options are applied to its sound groups
 SettingsController.init()
+
+SocialPromptController.init()
+
+LiveEventController.init()

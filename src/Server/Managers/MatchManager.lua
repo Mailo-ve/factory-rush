@@ -11,6 +11,7 @@ local ReplicatedStorage     = game:GetService("ReplicatedStorage")
 local ServerScriptService   = game:GetService("ServerScriptService")
 
 local MatchConfig           = require(ReplicatedStorage.Shared.Config.MatchConfig)
+local ScrapBoost = require(ReplicatedStorage.Shared.Util.ScrapBoost)
 local DailyRewardConfig     = require(ReplicatedStorage.Shared.Config.DailyRewardConfig)  -- Scrap's id and name
 local GameState             = require(ReplicatedStorage.Shared.State.GameState)
 local MatchEvent            = ReplicatedStorage.Shared.RemoteEvents.MatchEvent
@@ -168,7 +169,7 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
     -- Scrap is added in memory here and persisted by the save below
     if data and finished and ParticipantService.isHuman(player) then
         local base   = isWinner and MatchConfig.SCRAP_FOR_WINNING or MatchConfig.SCRAP_FOR_FINISHING
-        local amount = math.floor(base * StatueService.getLockedMultiplier(player, "scrapMatchMultiplier"))
+        local amount = ScrapBoost.apply(math.floor(base * StatueService.getLockedMultiplier(player, "scrapMatchMultiplier")))
         getCurrencyService().add(player, DailyRewardConfig.CURRENCY_ID, amount)
         AnalyticsLogger.scrapGained(player, amount, Enum.AnalyticsEconomyTransactionType.Gameplay.Name,
             isWinner and "MatchWin" or "MatchFinish")
