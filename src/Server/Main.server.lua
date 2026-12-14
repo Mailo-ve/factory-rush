@@ -39,6 +39,8 @@ local MuseumService         = require(ServerScriptService.Server.Services.Museum
 local StatueHallService     = require(ServerScriptService.Server.Services.StatueHallService)
 local ScrapCrateService     = require(ServerScriptService.Server.Services.ScrapCrateService)
 local TitleService          = require(ServerScriptService.Server.Services.TitleService)
+local FloorService          = require(ServerScriptService.Server.Services.FloorService)
+local ScrapVendorService    = require(ServerScriptService.Server.Services.ScrapVendorService)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -74,6 +76,8 @@ MuseumService.init()
 StatueHallService.init()      -- after StatueService (it reuses its shop prompt)
 ScrapCrateService.init()
 TitleService.init()
+FloorService.init()
+ScrapVendorService.init()
 
 -- MatchManager last — starts listening for players joining
 -- By this point all listeners are connected and ready

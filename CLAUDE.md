@@ -41,6 +41,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
   KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard, ScrapCrate, Title,
+  Floor, ScrapVendor,
   AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall), `Util/` (SignPlate),
   `Network/` (RemoteEvent
   setup and handlers),
@@ -131,6 +132,10 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 - Street props: `tools/generators/BuildStreetProps.lua` builds `workspace.StreetPropsScenery` (parked cars,
   bins, crates, drums, roadworks) on clear ground. Run it last, after the other generators. It also makes
   `StreetPropsScenery.CrateSpots`, the markers where `ScrapCrateService` spawns Scrap crates (daily cap per player).
+- Scrap dealer: `tools/generators/BuildScrapVendor.lua` builds `workspace.ScrapVendorScenery` (cardboard-box home,
+  cart, crate counter, optional NPC "Rusty" via `CONFIG.SHOW_NPC`) outside the lobby's west arch.
+  `ScrapVendorService` puts the "Buy Scrap" prompt on its `VendorCounter` part (keep that name); the bundles
+  are `ProductConfig` entries with `shop = "ScrapVendor"`.
 - The script deletes and rebuilds `LobbyScenery` and tagged Lighting objects each run. Tweak its
   CONFIG block and re-run for lobby changes instead of hand-editing generated parts, unless I ask.
 - Art direction: destroyed industrial city where people ran experiments and there is a war.
@@ -170,6 +175,8 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
    `docs/STATUES_SPEC.md`). Matches pay Scrap too.
 4. Cosmetics, in this order. Each one is earned with Scrap or unlocked on the level road:
    1. **Plot decor** (priority): flags, lamps, barrels, banners placed on your plot.
+      Plot floors are in (`FloorService`, `FloorConfig`, FLOORS button): Scrap floors are saved in
+      `floors.owned`; Robux floors are Game Passes, owned on Roblox's side and never saved.
    2. **Victory effects**: what plays when you win (lightning strike, factory horn, sparks).
    3. **Choosable titles** (done: `TitleService`, `TitleConfig`, TITLES window next to SETTINGS;
       unlocks are computed from saved stats, never stored as a list).

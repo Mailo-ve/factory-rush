@@ -42,6 +42,8 @@ ensureRemoteEvent(remoteEvents, "ProgressionEvent")
 ensureRemoteEvent(remoteEvents, "GuideEvent")
 ensureRemoteEvent(remoteEvents, "SettingsEvent")
 ensureRemoteEvent(remoteEvents, "TitleEvent")
+ensureRemoteEvent(remoteEvents, "FloorEvent")
+ensureRemoteEvent(remoteEvents, "VendorEvent")
 
 print("RemoteEventSetup: all RemoteEvents ready")
 

@@ -43,6 +43,10 @@ local LiveEventController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.LiveEventController)
 local TitleController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.TitleController)
+local FloorController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.FloorController)
+local ScrapVendorController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.ScrapVendorController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -81,3 +85,7 @@ SocialPromptController.init()
 LiveEventController.init()
 
 TitleController.init()
+
+FloorController.init()
+
+ScrapVendorController.init()

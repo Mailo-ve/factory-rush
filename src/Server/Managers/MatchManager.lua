@@ -24,6 +24,7 @@ local PlotManager           = require(ServerScriptService.Server.Managers.PlotMa
 local WinConditionManager   = require(ServerScriptService.Server.Managers.WinConditionManager)
 
 local PlotSetup             = require(ServerScriptService.Server.Services.PlotSetup)
+local FloorService          = require(ServerScriptService.Server.Services.FloorService)
 local MachineSpawnService   = require(ServerScriptService.Server.Services.MachineSpawnService)
 local PadService            = require(ServerScriptService.Server.Services.PadService)
 
@@ -318,6 +319,7 @@ local function startMatch(players : {Player})
             -- bots get a body from BotManager instead of a teleport, and
             -- have no inventory, so they skip the key machine
             if ParticipantService.isHuman(player) then
+                FloorService.applyToPlot(player, plotModel)
                 PlotSetup.teleportPlayerToPlot(player, plotModel)
                 getKeyMachineService().setupForPlayer(player, plotModel)
             end
