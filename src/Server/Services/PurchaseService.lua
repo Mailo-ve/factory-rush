@@ -23,6 +23,12 @@ end
 local function getNotificationService()
     return require(ServerScriptService.Server.Services.NotificationService)
 end
+local function getCurrencyService()
+    return require(ServerScriptService.Server.Services.CurrencyService)
+end
+
+-- Scrap bundles add to the same balance the daily reward and statues use
+local SCRAP_ID = require(ReplicatedStorage.Shared.Config.DailyRewardConfig).CURRENCY_ID
 
 local PurchaseService = {}
 
@@ -78,7 +84,7 @@ local function processReceipt(receiptInfo)
         return Enum.ProductPurchaseDecision.NotProcessedYet
     end
 
-    if product.grantType ~= "item" then
+    if product.grantType ~= "item" and product.grantType ~= "scrap" then
         warn("PurchaseService: unknown grantType: " .. tostring(product.grantType))
         return Enum.ProductPurchaseDecision.NotProcessedYet
     end
@@ -88,10 +94,17 @@ local function processReceipt(receiptInfo)
     -- not recorded" (a double-grant on retry).
     data.grantedPurchaseIds[purchaseId] = true
 
-    getInventoryService().grantItem(player, product.grantValue, product.grantAmount)
-    AnalyticsLogger.itemGained(player, product.grantValue, product.grantAmount or 1,
-        Enum.AnalyticsEconomyTransactionType.IAP.Name, product.name)
-    getNotificationService().notify(player, product.name .. " added to your inventory!", "info")
+    if product.grantType == "item" then
+        getInventoryService().grantItem(player, product.grantValue, product.grantAmount)
+        AnalyticsLogger.itemGained(player, product.grantValue, product.grantAmount or 1,
+            Enum.AnalyticsEconomyTransactionType.IAP.Name, product.name)
+        getNotificationService().notify(player, product.name .. " added to your inventory!", "info")
+    else
+        getCurrencyService().add(player, SCRAP_ID, product.grantAmount)
+        AnalyticsLogger.scrapGained(player, product.grantAmount,
+            Enum.AnalyticsEconomyTransactionType.IAP.Name, product.name)
+        getNotificationService().notify(player, "+" .. product.grantAmount .. " Scrap. Thanks for the support!", "info", 5)
+    end
 
     return confirmSaved()
 end
