@@ -57,6 +57,10 @@ local TEMPLATE = {
     -- firstJoin: Unix time of the first visit (0 = not recorded yet);
     -- win streaks count matches won in a row, bots included
     stats              = { firstJoin = 0, winStreak = 0, bestWinStreak = 0 },
+    -- plot floors (FloorService): owned = [floorId] = true for Scrap buys
+    -- (Game Pass floors are owned on Roblox's side, never saved here);
+    -- equipped = floor id, false = the default floor
+    floors             = { owned = {}, equipped = false },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)

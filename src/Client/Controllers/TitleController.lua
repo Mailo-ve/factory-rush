@@ -22,7 +22,6 @@ local TitleController = {}
 
 local WINDOW     = "TitlesWindow"
 local ROW_HEIGHT = 48
-local SETTINGS_WIDTH = 110   -- the SETTINGS button this one sits beside
 
 local state = { unlocked = {}, equipped = false, progress = {} }
 local rows = {}   -- id -> { frame, hint, button }
@@ -72,14 +71,14 @@ local function buildButton()
     local STACK = UITheme.LEFT_STACK
     local gui = UITheme.screenGui(playerGui, "TitlesButton", UITheme.LAYER.badge, true)
 
-    local button = UITheme.button(gui, "Open", "TITLES", "secondary", UDim2.new(0, SETTINGS_WIDTH, 0, STACK.settingsHeight))
+    local button = UITheme.button(gui, "Open", "TITLES", "secondary", UDim2.new(0, STACK.buttonWidth, 0, STACK.settingsHeight))
     button.TextSize = 14
 
     -- same row as SETTINGS, just to its right, scaling with it
     local scale = UITheme.autoScale(button, UITheme.HUD_DESIGN_WIDTH, UITheme.HUD_DESIGN_HEIGHT)
     local function place()
         local s = scale.Scale
-        button.Position = UDim2.new(0, UITheme.MARGIN + (SETTINGS_WIDTH + STACK.gap) * s,
+        button.Position = UDim2.new(0, UITheme.MARGIN + (STACK.buttonWidth + STACK.gap) * s,
             0, STACK.top + (STACK.badgeHeight + STACK.gap) * s)
     end
     scale:GetPropertyChangedSignal("Scale"):Connect(place)

@@ -56,7 +56,7 @@ local function buildButton()
     local STACK = UITheme.LEFT_STACK
     local gui = UITheme.screenGui(playerGui, "SettingsButton", UITheme.LAYER.badge, true)
 
-    local button = UITheme.button(gui, "Open", "SETTINGS", "secondary", UDim2.new(0, 110, 0, STACK.settingsHeight))
+    local button = UITheme.button(gui, "Open", "SETTINGS", "secondary", UDim2.new(0, STACK.buttonWidth, 0, STACK.settingsHeight))
     button.TextSize = 14
 
     -- shrinks with the badge on small screens, and stays right under it
