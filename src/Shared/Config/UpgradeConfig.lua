@@ -25,7 +25,9 @@ local UpgradeConfig = {
         cost = 1500,
         A = {
             name                    = "Amplifier",
-            harvesterMultiplier     = 1.8,
+            -- Tuned so A and B reach the win amount at about the same time.
+            -- One upgraded Assembler gives the full effect; more add nothing.
+            harvesterMultiplier     = 5.5,
         },
         B = {
             name                    = "Overcharge",

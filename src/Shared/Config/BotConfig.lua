@@ -54,8 +54,6 @@ return {
     -- repairBelow   : services a machine once its efficiency drops below this
     --                 (a full breakdown is always repaired first)
     -- branches      : which upgrade branch the bot picks per machine type
-    --                 (Assembler B is far stronger than A: bots on A finish
-    --                 1M about two minutes later)
     -- buildOrder    : steps in order, { action, machineType, times }.
     --                 The bot saves up for the next step; impossible steps
     --                 are skipped. After the list it buys whatever it can afford.
