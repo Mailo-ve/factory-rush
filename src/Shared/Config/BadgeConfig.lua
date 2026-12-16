@@ -16,11 +16,11 @@
 
 return {
     BADGES = {
-        { id = "Welcome",       badgeId = false, rule = { kind = "joined" } },
-        { id = "FirstShift",    badgeId = false, rule = { kind = "milestone", name = "matchFinished" } },
-        { id = "FirstVictory",  badgeId = false, rule = { kind = "wins", amount = 1 } },
-        { id = "HeavyIndustry", badgeId = false, rule = { kind = "milestone", name = "machineBought", machineType = "Fabricator" } },
-        { id = "HotStreak",     badgeId = false, rule = { kind = "winStreak", amount = 3 } },
+        { id = "Welcome",       badgeId = 3890493532973000, rule = { kind = "joined" } },
+        { id = "FirstShift",    badgeId = 3195893539375521, rule = { kind = "milestone", name = "matchFinished" } },
+        { id = "FirstVictory",  badgeId = 2813072480345757, rule = { kind = "wins", amount = 1 } },
+        { id = "HeavyIndustry", badgeId = 427585186676352, rule = { kind = "milestone", name = "machineBought", machineType = "Fabricator" } },
+        { id = "HotStreak",     badgeId = 3771780493392232, rule = { kind = "winStreak", amount = 3 } },
         { id = "ChaosEngineer", badgeId = false, rule = { kind = "milestone", name = "keyUsed" } },
         { id = "ShiftBoss",     badgeId = false, rule = { kind = "wins", amount = 10 } },
         { id = "Veteran",       badgeId = false, rule = { kind = "level", amount = 25 } },
