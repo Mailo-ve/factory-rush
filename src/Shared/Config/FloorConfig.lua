@@ -46,7 +46,7 @@ return {
             hint       = "Dark glass laced with live blue current.",
             material   = Enum.Material.Glass,
             color      = Color3.fromRGB(18, 26, 40),
-            gamePassId = 0,   -- paste the Game Pass ID from the Creator Hub
+            gamePassId = 2126338725,
             grid       = { spacing = 10, width = 0.25, color = Color3.fromRGB(60, 180, 255) },
         },
     },

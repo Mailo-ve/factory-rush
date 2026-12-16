@@ -18,22 +18,22 @@ return {
     -- them there). productId 0 = not created yet: shown as "soon", never sold.
     -- Bought Scrap is never doubled by a live event boost.
     {
-        productId   = 0,
+        productId   = 3746660279,
         name        = "Handful of Scrap",
         grantType   = "scrap",
         grantAmount = 100,
         shop        = "ScrapVendor",
     },
     {
-        productId   = 0,
+        productId   = 3746660604,
         name        = "Sack of Scrap",
         grantType   = "scrap",
         grantAmount = 550,
         shop        = "ScrapVendor",
     },
     {
-        productId   = 0,
-        name        = "Cartload of Scrap",
+        productId   = 3746660747,
+        name        = "Cart of Scrap",
         grantType   = "scrap",
         grantAmount = 1500,
         shop        = "ScrapVendor",
