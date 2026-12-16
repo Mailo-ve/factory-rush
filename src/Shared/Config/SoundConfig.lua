@@ -69,6 +69,8 @@ return {
         denied       = { id = 9118805665,  volume = 0.25 },                -- one buzzy klaxon note: a purchase was refused
         breakdown    = { id = 9116654531,  volume = 0.6, world = true },   -- metal hits and rattles: a machine broke down
         repair       = { id = 9118962345,  volume = 0.6, world = true },   -- servo drill burst: a machine is fixed
+        repairHarvester  = { id = 9116321214, volume = 0.7, world = true }, -- quick wrench clink: a Harvester is fixed
+        repairFabricator = { id = 9117667642, volume = 0.7, world = true }, -- pneumatic air tool blast: a Fabricator is fixed
         -- the statue rising out of its pedestal; cut to the rise animation
         statueRise   = { id = 9113807632,  volume = 0.7, world = true, maxSeconds = 3 },
         thunder      = { id = 9120016256,  volume = 0.8, world = true },   -- thunder crack: Rare and Legendary reveals
@@ -81,6 +83,12 @@ return {
         -- gurgling water played slow so it sounds thick, like lava
         eventLava        = { id = 9125410138, volume = 0.6, playbackSpeed = 0.55, maxSeconds = 8 },
         eventEvacuation  = { id = 9118805558, volume = 0.5 },              -- rhythmic sci-fi klaxon
+    },
+
+    -- Repair sound per machine type; a type not listed here uses "repair"
+    REPAIR_SOUNDS = {
+        Harvester  = "repairHarvester",
+        Fabricator = "repairFabricator",
     },
 
     -- Which sound plays when each event (EventConfig id) actually starts

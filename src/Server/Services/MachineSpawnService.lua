@@ -312,7 +312,8 @@ function MachineSpawnService.updateEfficiencyDisplay(
     local wasBroken = model:GetAttribute("Broken") == true
     if isBroken ~= wasBroken then
         model:SetAttribute("Broken", isBroken)
-        plotSound(if isBroken then "breakdown" else "repair", model.Name, model.PrimaryPart)
+        local repairSound = SoundConfig.REPAIR_SOUNDS[model.Name] or "repair"
+        plotSound(if isBroken then "breakdown" else repairSound, model.Name, model.PrimaryPart)
     end
 end
 
