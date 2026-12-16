@@ -4,7 +4,7 @@
 -- Pure metadata here — EventManager owns what each id actually does
 
 -- Factory Evacuation phases (seconds), named so its duration can be derived
-local EVACUATE_TIME = 10
+local EVACUATE_TIME = 5
 local LOCKDOWN_TIME = 5
 
 return {

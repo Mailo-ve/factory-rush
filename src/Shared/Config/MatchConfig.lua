@@ -16,7 +16,7 @@ return {
     LEADERBOARD_TICK_RATE   = 1,        -- seconds between leaderboard updates
     ACCELERATOR_START       = 440,      -- seconds at which economy accelerates
     ACCELERATOR_MULTIPLIER  = 2.0,      -- income multiplier after accelerator
-    EVENT_INTERVAL = 120,  -- seconds between mid-match events (3 per ~7-minute match)
+    EVENT_INTERVAL = 105,  -- seconds between mid-match events (3 in a 6-minute match)
     EVENT_WARNING_DURATION = 5,  -- seconds between announcement and an event actually starting
     -- Scrap (persistent soft currency) for humans who are still in the match
     -- when it ends, bots-only matches included. Leaving early earns nothing.
