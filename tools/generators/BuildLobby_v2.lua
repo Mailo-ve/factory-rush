@@ -15,7 +15,7 @@
                   so the first thing a player sees and reaches is the match queue.
       Centre    : Tesla coil.
       Kiosks    : standalone booths around the coil, one accent colour each.
-                  NW KEYS (live, purple)      NE LUCKY ROULETTE (gold, coming soon)
+                  NW KEYS (live, purple)      NE NEW STALL (gold, coming soon)
                   SW STATUES (live, pink)     SE DAILY REWARDS (live, warm orange)
       North     : two freestanding leaderboards (blue) between the NW and NE kiosks.
       NE corner : fire-pit hangout with benches.
@@ -1252,7 +1252,7 @@ local function build()
     -- kiosks around the coil, one accent colour each
     local _, keysCF = buildKiosk(ROOT, slots, "Keys", KIOSK_KEYS, "DISASTER KEYS", C.purple, true, nil,
         "Unleash chaos on every plot")
-    buildKiosk(ROOT, slots, "Roulette", KIOSK_ROULETTE, "LUCKY ROULETTE", C.gold, false,
+    buildKiosk(ROOT, slots, "Roulette", KIOSK_ROULETTE, "NEW STALL", C.gold, false,
         { "OPENING SOON", "Check back after a few matches" })
     -- the cosmetics kiosk sells statues for now; its slot keeps the Cosmetics name
     local _, statueCF = buildKiosk(ROOT, slots, "Cosmetics", KIOSK_COSMETICS, "STATUES", C.pink, true, nil,

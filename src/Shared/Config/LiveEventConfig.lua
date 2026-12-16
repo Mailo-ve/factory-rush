@@ -8,8 +8,8 @@ return {
     SCRAP_BOOST = {
         enabled    = true,
         multiplier = 2,
-        startsAt   = 1797120000,   -- 13 Dec 2026 00:00 UTC
-        endsAt     = 1797811200,   -- 21 Dec 2026 00:00 UTC
+        startsAt   = 1797552000,   -- 18 Dec 2026 00:00 UTC (launch day)
+        endsAt     = 1798243200,   -- 26 Dec 2026 00:00 UTC
         title      = "LAUNCH WEEK: DOUBLE SCRAP",
     },
 }
