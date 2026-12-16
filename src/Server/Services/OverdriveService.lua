@@ -8,8 +8,8 @@
 --
 -- Overdrive is the late-game money sink: once every machine is bought,
 -- players can keep investing in +income levels with rising prices.
--- Since the win is about holding the win amount, every level is a real
--- choice between growing faster and banking what you have.
+-- The win is on money earned, so spending never sets anyone back: spare cash
+-- is always worth putting here once there is no better machine or upgrade to buy.
 
 local ReplicatedStorage   = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")

@@ -386,7 +386,7 @@ function MatchManager.beginCountdown()
         if #queuedSnapshot >= 1 and #queuedSnapshot + botCount >= MatchConfig.MIN_PLAYERS then
             QueueManager.removePlayers(queuedSnapshot)
             local participants = table.clone(queuedSnapshot)
-            for _, bot in ipairs(BotManager.createBots(botCount)) do
+            for _, bot in ipairs(BotManager.createBots(botCount, queuedSnapshot)) do
                 table.insert(participants, bot)
             end
             startMatch(participants)

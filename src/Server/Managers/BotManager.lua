@@ -21,7 +21,6 @@ local BotConfig         = require(ReplicatedStorage.Shared.Config.BotConfig)
 local MatchConfig       = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local MachineConfig     = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local MaintenanceConfig = require(ReplicatedStorage.Shared.Config.MaintenanceConfig)
-local OverdriveConfig   = require(ReplicatedStorage.Shared.Config.OverdriveConfig)
 local PadState          = require(ReplicatedStorage.Shared.State.PadState)
 
 local ParticipantService = require(ServerScriptService.Server.Services.ParticipantService)
@@ -47,6 +46,9 @@ end
 local function getPlotSetup()
     return require(ServerScriptService.Server.Services.PlotSetup)
 end
+local function getPlayerDataService()
+    return require(ServerScriptService.Server.Services.PlayerDataService)
+end
 
 local BotManager = {}
 
@@ -58,6 +60,7 @@ local bots       = {}   -- array of bot tables in the current match
 local loopThread = nil
 local nextBotId  = 0    -- counts down: -1, -2, ... unique for the whole server session
 local rng        = Random.new()
+local difficulty = BotConfig.DIFFICULTIES[1]   -- for the current match, see pickDifficulty
 
 -- ─────────────────────────────────────────
 -- PRIVATE HELPERS
@@ -105,7 +108,23 @@ end
 
 local function scheduleNextThink(bot)
     local range = bot.strategy.thinkInterval
-    bot.nextThinkAt = os.clock() + rng:NextNumber(range[1], range[2])
+    bot.nextThinkAt = os.clock() + rng:NextNumber(range[1], range[2]) * difficulty.thinkTimeMultiplier
+end
+
+-- The hardest level that the human with the fewest wins has reached. A save
+-- that is not loaded counts as 0 wins, so a problem there means easier bots.
+local function pickDifficulty(humans)
+    local fewestWins = math.huge
+    for _, player in ipairs(humans) do
+        local data = getPlayerDataService().get(player)
+        fewestWins = math.min(fewestWins, data and data.savedWins or 0)
+    end
+
+    local picked = BotConfig.DIFFICULTIES[1]
+    for _, level in ipairs(BotConfig.DIFFICULTIES) do
+        if fewestWins >= level.minWins then picked = level end
+    end
+    return picked
 end
 
 local function getPadPart(bot, padId : string) : BasePart?
@@ -223,22 +242,14 @@ local function findFallback(bot)
     return nil
 end
 
--- Buys Overdrive when it pays for itself before the race ends. The win is
--- on money earned (e), so spending never sets a bot back; the only question
--- is whether the extra income is worth more than the cost. With win W and
--- relative gain g, the remaining race earns (W-e) more, and Overdrive adds
--- about (W-e)*g of it, so it is worth buying when cost < (W-e)*g.
--- Late in the race that stops being true and the money goes to repairs.
+-- Buys Overdrive whenever the bot can afford it. The win is on money EARNED,
+-- so spending never sets a bot back, and by now its machines and upgrades are
+-- done and repairs are free: cash it keeps does nothing. Stopping at the
+-- difficulty's maxOverdrive is a deliberate weakness, so bots can be beaten.
 local function findOverdrive(bot)
-    local OverdriveService = getOverdriveService()
-    local EconomyService = getEconomyService()
-    local cost = OverdriveService.getNextCost(bot)
-    if not cost or EconomyService.getMoney(bot) < cost then return nil end
-
-    local bonus = OverdriveConfig.INCOME_BONUS_PER_LEVEL
-    local gain  = bonus / (1 + bonus * OverdriveService.getLevel(bot))
-    local left  = MatchConfig.WIN_CONDITION - EconomyService.getEarned(bot)
-    if cost < left * gain * OverdriveConfig.BOT_EAGERNESS then
+    if getOverdriveService().getLevel(bot) >= difficulty.maxOverdrive then return nil end
+    local cost = getOverdriveService().getNextCost(bot)
+    if cost and getEconomyService().canAfford(bot, cost) then
         return { action = "OVERDRIVE" }
     end
     return nil
@@ -390,10 +401,12 @@ function BotManager.getFillCount(humanCount : number) : number
     return math.max(0, target - humanCount)
 end
 
--- Creates and registers the bots for a new match. They do nothing until
--- startBots is called.
-function BotManager.createBots(count : number) : {any}
+-- Creates and registers the bots for a new match against these humans (their
+-- wins set the difficulty). The bots do nothing until startBots is called.
+function BotManager.createBots(count : number, humans : {Player}) : {any}
     BotManager.clearBots()
+    difficulty = pickDifficulty(humans)
+    if count > 0 then print("BotManager: " .. count .. " bots, difficulty " .. difficulty.name) end
     for i = 1, count do
         local bot = newBot(i)
         table.insert(bots, bot)

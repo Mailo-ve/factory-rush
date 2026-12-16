@@ -9,6 +9,18 @@ return {
     FILL_WAIT           = 0,    -- seconds a queue below MIN_PLAYERS waits before the countdown starts (bots fill it at the end)
     TARGET_MATCH_SIZE   = 4,    -- bots top a match up to this many participants (humans + bots)
 
+    -- ── Difficulty ────────────────────────────────────────────────────────
+    -- Picked when a match starts, from the saved wins of the human with the
+    -- FEWEST wins, so a new player is never put up against the hard bots.
+    -- Keep sorted by minWins; the last level that person reaches is used.
+    -- maxOverdrive        : bots stop buying Overdrive at this level
+    -- thinkTimeMultiplier : above 1 = longer pauses between decisions
+    DIFFICULTIES = {
+        { name = "Normal", minWins = 0,  maxOverdrive = 3, thinkTimeMultiplier = 1 },
+        -- nearly full strength: plays on after Lv 3, but leaves a little room
+        { name = "Hard",   minWins = 10, maxOverdrive = 5, thinkTimeMultiplier = 1.3 },
+    },
+
     -- ── Identity ──────────────────────────────────────────────────────────
     -- Bots are always clearly labeled so players are never misled
     NAME_PREFIX = "[BOT] ",
