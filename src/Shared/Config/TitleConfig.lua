@@ -35,8 +35,8 @@ return {
         { id = "Magnate",       text = "Magnate",       tier = "legendary", rule = { kind = "wins", amount = 250 }, hint = "Win 250 matches" },
 
         -- early players
-        { id = "LaunchCrew", text = "Launch Crew", tier = "epic",      rule = { kind = "joinedBefore", time = 1797811200 }, hint = "Played in launch week" },
-        { id = "Founder",    text = "Founder",     tier = "legendary", rule = { kind = "joinedBefore", time = 1799798400 }, hint = "Played in the first month" },
+        { id = "LaunchCrew", text = "Launch Crew", tier = "epic",      rule = { kind = "joinedBefore", time = 1798243200 }, hint = "Played in launch week" },
+        { id = "Founder",    text = "Founder",     tier = "legendary", rule = { kind = "joinedBefore", time = 1800230400 }, hint = "Played in the first month" },
 
         -- streaks
         { id = "HotStreak",   text = "Hot Streak",  tier = "rare",      rule = { kind = "winStreak", amount = 3 },  hint = "Win 3 matches in a row" },
