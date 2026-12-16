@@ -49,5 +49,23 @@ return {
             gamePassId = 2126338725,
             grid       = { spacing = 10, width = 0.25, color = Color3.fromRGB(60, 180, 255) },
         },
+        {
+            id         = "ReactorCore",
+            name       = "Reactor Core",
+            hint       = "Green power lines, straight from the core.",
+            material   = Enum.Material.DiamondPlate,
+            color      = Color3.fromRGB(30, 80, 24),
+            gamePassId = 0,
+            grid       = { spacing = 16, width = 0.9, color = Color3.fromRGB(70, 230, 0) },
+        },
+        {
+            id         = "GoldVault",
+            name       = "Gold Vault",
+            hint       = "Solid gold plates. Subtle was never the plan.",
+            material   = Enum.Material.SmoothPlastic,
+            color      = Color3.fromRGB(255, 185, 30),
+            gamePassId = 0,
+            grid       = { spacing = 16, width = 0.5, color = Color3.fromRGB(255, 130, 0) },
+        },
     },
 }
