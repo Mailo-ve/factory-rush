@@ -22,7 +22,10 @@ return {
 
     -- ── Movement ──────────────────────────────────────────────────────────
     LOOP_INTERVAL           = 0.25, -- seconds between BotManager loop passes
+    MOVE_SPEED              = 22,   -- studs per second (players walk at 16 and sprint at 26, see WorldConfig)
     WALK_TIMEOUT            = 6,    -- give up walking after this and act anyway
+    STUCK_CHECK_INTERVAL    = 0.4,  -- how often a walk to a pad checks that the bot is still moving
+    STUCK_DISTANCE          = 1.5,  -- moved less than this since the last check = blocked by a machine, act from here
     STAND_OFF_DISTANCE      = 5,    -- how far from a pad's centre the bot stops
     NO_AVATAR_ACTION_DELAY  = 1.5,  -- delay before acting when the bot has no body
     RESPAWN_DELAY           = 3,    -- seconds before a fallen bot body respawns
@@ -51,15 +54,17 @@ return {
     -- repairBelow   : services a machine once its efficiency drops below this
     --                 (a full breakdown is always repaired first)
     -- branches      : which upgrade branch the bot picks per machine type
+    --                 (Assembler B is far stronger than A: bots on A finish
+    --                 1M about two minutes later)
     -- buildOrder    : steps in order, { action, machineType, times }.
     --                 The bot saves up for the next step; impossible steps
     --                 are skipped. After the list it buys whatever it can afford.
     STRATEGIES = {
         -- Expands steadily and takes cheap upgrades early
         Builder = {
-            thinkInterval = { 2.0, 3.5 },
-            repairBelow   = 70,
-            branches      = { Harvester = "A", Assembler = "A", Fabricator = "A" },
+            thinkInterval = { 1.5, 2.5 },
+            repairBelow   = 75,
+            branches      = { Harvester = "A", Assembler = "B", Fabricator = "A" },
             buildOrder    = {
                 { "BUILD",   "Harvester",  3 },
                 { "UPGRADE", "Harvester",  3 },
@@ -74,29 +79,28 @@ return {
                 { "UPGRADE", "Fabricator", 3 },
             },
         },
-        -- Saves for big machines early, upgrades late, barely repairs
+        -- Saves for big machines early, upgrades Harvesters last, repairs less
         Rusher = {
-            thinkInterval = { 2.5, 4.0 },
-            repairBelow   = 52,
+            thinkInterval = { 2.0, 3.0 },
+            repairBelow   = 65,
             branches      = { Harvester = "B", Assembler = "B", Fabricator = "B" },
             buildOrder    = {
-                { "BUILD",   "Harvester",  2 },
-                { "BUILD",   "Assembler",  1 },
-                { "BUILD",   "Harvester",  3 },
-                { "BUILD",   "Assembler",  1 },
-                { "BUILD",   "Fabricator", 1 },
+                { "BUILD",   "Harvester",  4 },
                 { "BUILD",   "Assembler",  2 },
-                { "BUILD",   "Fabricator", 2 },
+                { "BUILD",   "Harvester",  1 },
+                { "BUILD",   "Assembler",  2 },
+                { "BUILD",   "Fabricator", 1 },
                 { "UPGRADE", "Assembler",  4 },
+                { "BUILD",   "Fabricator", 2 },
                 { "UPGRADE", "Fabricator", 3 },
                 { "UPGRADE", "Harvester",  5 },
             },
         },
         -- Expands one tier at a time but keeps every machine near full efficiency
         Mechanic = {
-            thinkInterval = { 1.5, 2.5 },
-            repairBelow   = 88,
-            branches      = { Harvester = "B", Assembler = "A", Fabricator = "B" },
+            thinkInterval = { 2.0, 3.0 },
+            repairBelow   = 85,
+            branches      = { Harvester = "B", Assembler = "B", Fabricator = "B" },
             buildOrder    = {
                 { "BUILD",   "Harvester",  5 },
                 { "UPGRADE", "Harvester",  5 },

@@ -121,6 +121,7 @@ local function buildRig(bot, entry)
     local humanoid = model:FindFirstChildOfClass("Humanoid")
     humanoid.DisplayName         = bot.DisplayName
     humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+    humanoid.WalkSpeed           = BotConfig.MOVE_SPEED
 
     model:PivotTo(getSpawnCFrame(entry.plotModel))
     model.Parent = getBotsFolder()
@@ -217,6 +218,29 @@ local function walkToPoint(bot, target : Vector3, timeout : number, onArrive : (
     end
 end
 
+-- Ends a walk early when the bot stops making progress. Bots walk in a
+-- straight line, so they often bump into a machine on the way; without this
+-- they push against it until WALK_TIMEOUT, which cost them half the match.
+local function finishWhenStuck(bot)
+    local entry = avatars[bot.UserId]
+    local walk  = entry and entry.cancelWalk   -- identifies this walk; a newer one replaces it
+    local root  = getLiveRoot(entry)
+    if not walk or not root then return end
+
+    task.spawn(function()
+        local lastPosition = root.Position
+        while true do
+            task.wait(BotConfig.STUCK_CHECK_INTERVAL)
+            if entry.cancelWalk ~= walk then return end
+            if (root.Position - lastPosition).Magnitude < BotConfig.STUCK_DISTANCE then
+                walk()
+                return
+            end
+            lastPosition = root.Position
+        end
+    end)
+end
+
 -- Walks the bot to stand next to a pad, then calls onArrive exactly once,
 -- whether it got there, got stuck (timeout), or has no body at all.
 function BotAvatarService.walkTo(bot, pad : BasePart, onArrive : () -> ())
@@ -234,6 +258,7 @@ function BotAvatarService.walkTo(bot, pad : BasePart, onArrive : () -> ())
     local target = pad.Position + dir * BotConfig.STAND_OFF_DISTANCE
 
     walkToPoint(bot, target, BotConfig.WALK_TIMEOUT, onArrive)
+    finishWhenStuck(bot)
 end
 
 -- Walks to any point in the world (safe zone, Floor Is Lava cover).
