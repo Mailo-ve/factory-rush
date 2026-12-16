@@ -121,6 +121,27 @@ local function onTriggered(triggeringPlayer : Player, owner : Player)
     end
 end
 
+-- Where the prompt sits. The machine may be a single part or a Model. A Model
+-- has no position of its own unless it has a PrimaryPart, and a prompt
+-- parented to one without it never shows, so the prompt goes on an
+-- Attachment (an invisible point on a part) in the middle of the machine.
+local function createPromptHost(machine : Instance) : Attachment?
+    local part, center = nil, nil
+    if machine:IsA("BasePart") then
+        part, center = machine, machine.CFrame
+    elseif machine:IsA("Model") then
+        part = machine.PrimaryPart or machine:FindFirstChildWhichIsA("BasePart", true)
+        center = machine:GetBoundingBox()
+    end
+    if not part then return nil end
+
+    local host = Instance.new("Attachment")
+    host.Name   = "PromptPoint"
+    host.CFrame = part.CFrame:ToObjectSpace(center)
+    host.Parent = part
+    return host
+end
+
 -- Creates the key machine's prompt on a freshly spawned plot
 function KeyMachineService.setupForPlayer(player : Player, plotModel : Model)
     local part = plotModel:FindFirstChild(KEY_MACHINE_PART)
@@ -129,9 +150,9 @@ function KeyMachineService.setupForPlayer(player : Player, plotModel : Model)
         return
     end
 
-    local host = part:IsA("Model") and part.PrimaryPart or part
+    local host = createPromptHost(part)
     if not host then
-        warn("KeyMachineService: " .. KEY_MACHINE_PART .. " model has no PrimaryPart")
+        warn("KeyMachineService: " .. KEY_MACHINE_PART .. " has no parts to put the prompt on")
         return
     end
 
@@ -140,7 +161,7 @@ function KeyMachineService.setupForPlayer(player : Player, plotModel : Model)
     prompt.ActionText              = "Insert Key"
     prompt.ObjectText               = formatKeyCount(getTotalKeys(player))
     prompt.KeyboardKeyCode           = Enum.KeyCode.E
-    prompt.MaxActivationDistance      = PlotConfig.PROMPT_DISTANCE
+    prompt.MaxActivationDistance      = PlotConfig.KEY_MACHINE_PROMPT_DISTANCE
     prompt.HoldDuration                = PlotConfig.KEY_MACHINE_HOLD_DURATION
     prompt.RequiresLineOfSight          = false
     prompt.Parent                         = host

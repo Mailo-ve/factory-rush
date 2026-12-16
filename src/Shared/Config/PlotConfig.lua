@@ -44,6 +44,8 @@ return {
     CONSTRUCTION_DURATION = 1.5,    -- seconds
     
     KEY_MACHINE_HOLD_DURATION = 1.5,
+    -- measured from the middle of the console, which is 14 studs wide
+    KEY_MACHINE_PROMPT_DISTANCE = 11,
 
     -- ── ProximityPrompt settings ──────────────────────────────────────────
     PROMPT_DISTANCE = 8,            -- studs, how close player must be
