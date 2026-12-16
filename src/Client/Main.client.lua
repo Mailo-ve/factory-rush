@@ -47,6 +47,8 @@ local FloorController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.FloorController)
 local ScrapVendorController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.ScrapVendorController)
+local KeyShopController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.KeyShopController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -89,3 +91,4 @@ TitleController.init()
 FloorController.init()
 
 ScrapVendorController.init()
+KeyShopController.init()

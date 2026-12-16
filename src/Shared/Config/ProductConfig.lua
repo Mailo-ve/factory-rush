@@ -11,6 +11,9 @@ return {
         grantValue      = "DisasterKey",
         grantAmount      = 1,
         vendorPart        = "KeyVendor",  -- a Part inside workspace.Lobby
+        -- the result of using a key is random, so Roblox requires showing the
+        -- odds first and blocking restricted players (ShopService does both)
+        paidRandom        = true,
     },
 
     -- Scrap bundles, sold by the scrap dealer outside the lobby

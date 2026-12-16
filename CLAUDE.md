@@ -157,6 +157,9 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 
 ## Monetization and engagement
 - Disaster Key is a Developer Product that grants an item; players also earn one every 5 wins.
+  It is a paid random item under Roblox policy (`paidRandom` in `ProductConfig`): `ShopService` checks
+  `PolicyService` and `KeyShopController` shows the odds before the purchase. Keep the odds in sync with
+  `EventManager.triggerRandomEvent` (equal chances) if that ever changes.
   Keys are used at the per-plot `KeyMachine` and trigger a random world event.
 - No trading or gifting exists (the product is declared as having none). If that ever changes,
   Roblox price-level checks must be added first.

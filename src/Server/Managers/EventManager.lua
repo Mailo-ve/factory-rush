@@ -514,6 +514,8 @@ function EventManager.triggerEvent(eventId : string) : boolean
 end
 
 -- Triggers a random event from the pool, same as the timer does
+-- Every event must stay equally likely: the key shop shows players these
+-- odds (KeyShopController), which Roblox requires for a Robux item.
 function EventManager.triggerRandomEvent() : boolean
     if not running then return false end
     announceAndActivate(EventConfig[math.random(1, #EventConfig)])
