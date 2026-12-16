@@ -42,7 +42,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
   KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard, ScrapCrate, Title,
   Floor, ScrapVendor,
-  AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall), `Util/` (SignPlate),
+  AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall, BadgeAward), `Util/` (SignPlate),
   `Network/` (RemoteEvent
   setup and handlers),
   `Packages/` (vendored third-party code: ProfileStore, Apache 2.0, license in `docs/third-party/`;

@@ -1,6 +1,6 @@
 -- PlayerMilestones.lua
 -- Owns: the list of "a player just did X" moments that more than one
---       system reacts to (analytics, the first-match guide)
+--       system reacts to (analytics, the first-match guide, badges)
 -- Exposes: fire, connect
 -- Does not: decide anything. Game code fires a milestone after the
 --           action succeeded; each listener decides what it means to it.
@@ -22,6 +22,8 @@ local NAMES = {
     machineUpgraded = true,   -- { padId, machineType }
     matchFinished   = true,   -- { isWinner } only players still in at the end
     eventAnnounced  = true,   -- { eventName } fired for each player in the match
+    keyUsed         = true,   -- {} a key was used and its event started
+    statsChanged    = true,   -- {} wins, streak, XP or earnings may have changed (also fired once on join)
 }
 
 local listeners = {}

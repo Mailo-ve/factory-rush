@@ -41,6 +41,7 @@ local ScrapCrateService     = require(ServerScriptService.Server.Services.ScrapC
 local TitleService          = require(ServerScriptService.Server.Services.TitleService)
 local FloorService          = require(ServerScriptService.Server.Services.FloorService)
 local ScrapVendorService    = require(ServerScriptService.Server.Services.ScrapVendorService)
+local BadgeAwardService     = require(ServerScriptService.Server.Services.BadgeAwardService)
 
 -- Services are not initialized here directly
 -- They are initialized by Managers at the correct point in the match lifecycle
@@ -75,6 +76,7 @@ SettingsService.init()
 MuseumService.init()
 StatueHallService.init()      -- after StatueService (it reuses its shop prompt)
 ScrapCrateService.init()
+BadgeAwardService.init()      -- before TitleService (it fires the first statsChanged)
 TitleService.init()
 FloorService.init()
 ScrapVendorService.init()

@@ -20,6 +20,7 @@ local TitleEvent   = ReplicatedStorage.Shared.RemoteEvents.TitleEvent
 
 local PlayerDataService   = require(ServerScriptService.Server.Services.PlayerDataService)
 local NotificationService = require(ServerScriptService.Server.Services.NotificationService)
+local PlayerMilestones    = require(ServerScriptService.Server.Services.PlayerMilestones)
 
 local TitleService = {}
 
@@ -145,6 +146,7 @@ function TitleService.refresh(player : Player)
     player:SetAttribute("Title", def.text)
 
     sendState(player, data, unlocked)
+    PlayerMilestones.fire("statsChanged", player)
 end
 
 -- Updates the win streak after a match. Losing, a time-out with no winner

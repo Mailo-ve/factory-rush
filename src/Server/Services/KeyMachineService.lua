@@ -11,6 +11,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local PlotConfig  = require(ReplicatedStorage.Shared.Config.PlotConfig)
 local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
+local PlayerMilestones = require(ServerScriptService.Server.Services.PlayerMilestones)
 
 local function getInventoryService()
     return require(ServerScriptService.Server.Services.InventoryService)
@@ -115,6 +116,7 @@ local function onTriggered(triggeringPlayer : Player, owner : Player)
 
     if handler(effect) then
         AnalyticsLogger.keyUsed(owner, effect.type)
+        PlayerMilestones.fire("keyUsed", owner)
     else
         Inventory.grantItem(owner, itemName, 1)
         Notify.notify(owner, "The key machine isn't responding right now.", "error")
