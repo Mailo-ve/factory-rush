@@ -56,14 +56,13 @@ local playerMachines = {}
 -- PRIVATE FUNCTIONS
 -- ─────────────────────────────────────────
 
--- Handles construction timer and transitions pad to ACTIVE
+-- Waits out the construction, then transitions the pad to ACTIVE
 local function runConstructionTimer(
     player      : Player,
     padId       : string,
-    machineType : string
+    machineType : string,
+    duration    : number
 )
-    local duration = PlotConfig.CONSTRUCTION_DURATION * getModifierManager().getConstructionMultiplier()
-
     task.delay(duration, function()
         if not playerMachines[player.UserId] then return end
 
@@ -174,9 +173,9 @@ function MachineService.purchaseMachine(
     machine:addCopy()
 
     getPadService().occupyPad(player, padId, machineType)
-    getMachineSpawnService().spawnMachine(player, padId, machineType)
-
-    runConstructionTimer(player, padId, machineType)
+    local buildTime = PlotConfig.CONSTRUCTION_DURATION * getModifierManager().getConstructionMultiplier()
+    getMachineSpawnService().spawnMachine(player, padId, machineType, buildTime)
+    runConstructionTimer(player, padId, machineType, buildTime)
 
     return true, nil
 end

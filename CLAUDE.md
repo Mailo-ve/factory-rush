@@ -121,9 +121,10 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   (`Exhibits`: plinths and placards with `MachineType`/`Stage` attributes); `MuseumService` fills
   them at server start from `MachineModels`, `MachineConfig` and `UpgradeConfig`. Display only.
   Upgrade looks (branch accent colors) live in `MachineLookConfig`, applied by `Shared/Util/MachineLook`.
-- Machine breakdown and repair animations: `MachineAnimationController` (client) moves the parts by code,
-  driven by the `Broken` and `Repairing` attributes `MachineSpawnService` sets. Looks, limits and the on/off
-  switch are in `MachineAnimConfig`. A new machine model needs an entry there naming the parts that fly off.
+- Machine animations (client only, moved by code): `MachineAnimationController` draws building, upgrading,
+  breaking and repairing; `MachineGearController` turns the gears of working machines. Both follow attributes
+  that `MachineSpawnService` sets. Looks, limits and the on/off switch are in `MachineAnimConfig`. A new machine
+  model needs an entry there (parts that fly off, gears). Scripts inside machine models are removed at spawn.
 - Statue Hall: `tools/generators/BuildStatueHall.lua` builds `workspace.StatueHallScenery` on the
   south side of the east corridor (mirrors the museum). `StatueHallService` fills its pedestals at
   server start from `StatueConfig` (rarest on the dais) and puts the statue shop prompt on

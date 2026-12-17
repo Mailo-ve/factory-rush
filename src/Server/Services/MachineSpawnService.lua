@@ -34,25 +34,10 @@ local MachineSpawnService = {}
 -- Each entry:
 -- {
 --     plotModel : Model,       the player's plot clone in workspace
---     parts     : {[padId] = Instance}   the placeholder Part during
---         construction, replaced with the cloned Model once active
+--     parts     : {[padId] = Model}   the machine on each pad, from the
+--         moment its construction starts
 -- }
 local playerData = {}
-
--- ─────────────────────────────────────────
--- CONSTRUCTION-PHASE PLACEHOLDER
--- ─────────────────────────────────────────
-
-local PLACEHOLDER_SIZE = {
-    Harvester  = Vector3.new(4, 5, 4),
-    Assembler  = Vector3.new(5, 6, 5),
-    Fabricator = Vector3.new(6, 8, 6),
-}
-
-local CONSTRUCTION_VISUAL = {
-    color    = BrickColor.new("Bright yellow"),
-    material = Enum.Material.Neon,
-}
 
 -- ─────────────────────────────────────────
 -- PRIVATE HELPERS
@@ -61,17 +46,6 @@ local CONSTRUCTION_VISUAL = {
 local function machineTier(machineType : string) : number
     local def = MachineConfig[machineType]
     return def and def.tier or 1
-end
-
--- Some models (the Harvester) spin their gears with their own scripts. They
--- stop while the machine is broken, and resume once the repair animation is
--- over, because every turn the server makes overwrites the client's motion.
-local function setGearsRunning(model : Model, running : boolean)
-    for _, descendant in ipairs(model:GetDescendants()) do
-        if descendant:IsA("Script") then
-            descendant.Enabled = running
-        end
-    end
 end
 
 -- Tells every client when the owner is holding the repair prompt, so they can
@@ -95,12 +69,38 @@ local function getPadPart(userId : number, padId : string) : BasePart?
     return data.plotModel:FindFirstChild(padId)
 end
 
-local function positionOnPad(part : Part, pad : BasePart)
-    part.Position = Vector3.new(
+-- A copy of the machine's template standing on the pad, or nil if the template
+-- is missing or incomplete
+local function createModel(machineType : string, pad : BasePart) : Model?
+    local models   = ServerStorage:FindFirstChild("MachineModels")
+    local template = models and models:FindFirstChild(machineType)
+    if not template or not template.PrimaryPart then
+        warn("MachineSpawnService: no model with a PrimaryPart for "
+            .. machineType .. " in ServerStorage.MachineModels")
+        return nil
+    end
+
+    local model = template:Clone()
+    local partCount = 0
+    for _, descendant in ipairs(model:GetDescendants()) do
+        if descendant:IsA("Script") then
+            -- toolbox scripts that spin gears; MachineGearController does it
+            -- on each client instead, with no network traffic
+            descendant:Destroy()
+        elseif descendant:IsA("BasePart") then
+            partCount += 1
+        end
+    end
+    model:SetAttribute(MachineAnimConfig.PART_COUNT_ATTRIBUTE, partCount)
+    model:PivotTo(CFrame.new(
         pad.Position.X,
-        pad.Position.Y + (pad.Size.Y / 2) + (part.Size.Y / 2),
+        pad.Position.Y + (pad.Size.Y / 2) + (model.PrimaryPart.Size.Y / 2),
         pad.Position.Z
-    )
+    ))
+    -- damage effects stay off until updateEfficiencyDisplay needs them
+    MachineLook.setEffectTierVisible(model, "Spark", false)
+    MachineLook.setEffectTierVisible(model, "Damage", false)
+    return model
 end
 
 -- ─────────────────────────────────────────
@@ -122,13 +122,13 @@ function MachineSpawnService.removePlayer(player : Player)
     playerData[player.UserId] = nil
 end
 
--- Spawns an UNDER_CONSTRUCTION placeholder on the pad — unchanged
--- from before, still a simple yellow neon box regardless of what
--- the final model looks like
+-- Puts the machine on the pad, UNDER_CONSTRUCTION: no prompts yet. Clients see
+-- BuildTime and draw its parts flying together over that many seconds.
 function MachineSpawnService.spawnMachine(
     player      : Player,
     padId       : string,
-    machineType : string
+    machineType : string,
+    buildTime   : number
 )
     local data = playerData[player.UserId]
     if not data then
@@ -144,37 +144,24 @@ function MachineSpawnService.spawnMachine(
         return
     end
 
-    local size = PLACEHOLDER_SIZE[machineType]
-    if not size then
-        warn("MachineSpawnService.spawnMachine: unknown machineType: " .. machineType)
-        return
-    end
-
     local padPrompt = pad:FindFirstChildOfClass("ProximityPrompt")
     if padPrompt then
         padPrompt.Enabled = false
     end
 
-    local part               = Instance.new("Part")
-    part.Name                 = padId .. "_Machine"
-    part.Size                  = size
-    part.BrickColor             = CONSTRUCTION_VISUAL.color
-    part.Material                = CONSTRUCTION_VISUAL.material
-    part.Anchored                 = true
-    part.CanCollide                = false
-    part.TopSurface                 = Enum.SurfaceType.Smooth
-    part.BottomSurface                = Enum.SurfaceType.Smooth
-    positionOnPad(part, pad)
-    part.Parent = pad
+    local model = createModel(machineType, pad)
+    if not model then return end
+    model:SetAttribute(MachineAnimConfig.BUILD_TIME_ATTRIBUTE, buildTime)
+    model:AddTag(MachineAnimConfig.TAG)
+    model.Parent = pad
     if machineTier(machineType) >= SoundConfig.BUILD_SOUND_MIN_TIER then
         SoundPlayer.playAtMachine("build", machineType, pad)
     end
 
-    data.parts[padId] = part
+    data.parts[padId] = model
 end
 
--- Replaces the construction placeholder with the real model, cloned
--- from ServerStorage.MachineModels, positioned via its PrimaryPart
+-- Construction is over: the machine gets its prompts and starts running
 function MachineSpawnService.setMachineActive(
     player      : Player,
     padId       : string,
@@ -183,38 +170,10 @@ function MachineSpawnService.setMachineActive(
     local data = playerData[player.UserId]
     if not data then return end
 
-    local placeholder = data.parts[padId]
-    local pad          = getPadPart(player.UserId, padId)
-    if not pad then return end
-
-    local template = ServerStorage:FindFirstChild("MachineModels")
-        and ServerStorage.MachineModels:FindFirstChild(machineType)
-
-    if not template then
-        warn("MachineSpawnService.setMachineActive: no model found for "
-            .. machineType .. " in ServerStorage.MachineModels")
-        return
-    end
-
-    if not template.PrimaryPart then
-        warn("MachineSpawnService.setMachineActive: " .. machineType
-            .. " model has no PrimaryPart set")
-        return
-    end
-
-    local model  = template:Clone()
-    local height = model.PrimaryPart.Size.Y
-
-    model:PivotTo(CFrame.new(
-        pad.Position.X,
-        pad.Position.Y + (pad.Size.Y / 2) + (height / 2),
-        pad.Position.Z
-    ))
-    model.Parent = pad
-
-    if placeholder then
-        placeholder:Destroy()
-    end
+    local model = data.parts[padId]
+    local pad   = getPadPart(player.UserId, padId)
+    if not model or not pad then return end
+    model:SetAttribute(MachineAnimConfig.BUILD_TIME_ATTRIBUTE, nil)
 
     -- Service prompt (E) — quick, resets efficiency, no menu
     local servicePrompt                 = Instance.new("ProximityPrompt")
@@ -242,14 +201,7 @@ function MachineSpawnService.setMachineActive(
     upgradePrompt.RequiresLineOfSight   = false
     upgradePrompt.UIOffset              = Vector2.new(0, 40)
 
-    -- Start with both damage effects off — updateEfficiencyDisplay
-    -- turns them on as needed once decay starts
-    MachineLook.setEffectTierVisible(model, "Spark", false)
-    MachineLook.setEffectTierVisible(model, "Damage", false)
     SoundPlayer.playAtMachine("machineReady", machineType, pad)
-    model:AddTag(MachineAnimConfig.TAG)
-
-    data.parts[padId] = model
 end
 
 -- Updates machine appearance after an upgrade is applied
@@ -269,6 +221,7 @@ function MachineSpawnService.updateUpgraded(
     end
 
     MachineLook.applyUpgrade(model, branch)
+    model:SetAttribute(MachineAnimConfig.BRANCH_ATTRIBUTE, branch)
 
     local prompt = model.PrimaryPart and model.PrimaryPart:FindFirstChild("UpgradePrompt")
     if prompt then
@@ -335,17 +288,9 @@ function MachineSpawnService.updateEfficiencyDisplay(
     local wasBroken = model:GetAttribute(brokenAttribute) == true
     if isBroken ~= wasBroken then
         model:SetAttribute(brokenAttribute, isBroken)
-        if isBroken then
-            setGearsRunning(model, false)
-        else
-            task.delay(MachineAnimConfig.GEAR_RESTART_DELAY, function()
-                -- it may have broken again, or been removed, in the meantime
-                if model.Parent and not model:GetAttribute(brokenAttribute) then
-                    setGearsRunning(model, true)
-                end
-            end)
-        end
     end
+    -- an unchanged attribute is not sent again, so this is cheap every tick
+    model:SetAttribute(MachineAnimConfig.EFFICIENCY_ATTRIBUTE, math.floor(efficiency + 0.5))
 end
 
 -- Destroys a machine model and re-enables the pad's ProximityPrompt
