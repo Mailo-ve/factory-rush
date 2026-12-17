@@ -47,6 +47,8 @@ local CosmeticsController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.CosmeticsController)
 local VictoryEffectController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.VictoryEffectController)
+local MachineAnimationController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.MachineAnimationController)
 local ScrapVendorController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.ScrapVendorController)
 local KeyShopController = require(Players.LocalPlayer
@@ -93,6 +95,8 @@ TitleController.init()
 CosmeticsController.init()
 
 VictoryEffectController.init()
+
+MachineAnimationController.init()
 
 ScrapVendorController.init()
 KeyShopController.init()

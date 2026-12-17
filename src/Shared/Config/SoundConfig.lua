@@ -68,9 +68,10 @@ return {
         countdownTick = { id = 9125540218, volume = 0.5 },                 -- short electronic beep: last seconds before a match
         denied       = { id = 9118805665,  volume = 0.25 },                -- one buzzy klaxon note: a purchase was refused
         breakdown    = { id = 9116654531,  volume = 0.6, world = true },   -- metal hits and rattles: a machine broke down
-        repair       = { id = 9118962345,  volume = 0.6, world = true },   -- servo drill burst: a machine is fixed
-        repairHarvester  = { id = 9116321214, volume = 0.7, world = true }, -- quick wrench clink: a Harvester is fixed
-        repairFabricator = { id = 9117667642, volume = 0.7, world = true }, -- pneumatic air tool blast: a Fabricator is fixed
+        -- repairs loop while the work goes on and stop the moment it ends
+        repair           = { id = 9119992790, volume = 0.45, world = true, looped = true }, -- stuttering arcs, like welding
+        repairHarvester  = { id = 9118048125, volume = 0.7, world = true, looped = true },  -- ratchet wrench clicking
+        repairFabricator = { id = 9117695343, volume = 0.6, world = true, looped = true },  -- pneumatic drill
         -- the statue rising out of its pedestal; cut to the rise animation
         statueRise   = { id = 9113807632,  volume = 0.7, world = true, maxSeconds = 3 },
         thunder      = { id = 9120016256,  volume = 0.8, world = true },   -- thunder crack: Rare and Legendary reveals

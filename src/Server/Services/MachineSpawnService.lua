@@ -22,6 +22,7 @@ local MachineConfig     = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local SoundConfig       = require(ReplicatedStorage.Shared.Config.SoundConfig)
 local SoundPlayer       = require(ReplicatedStorage.Shared.Util.SoundPlayer)
 local MachineLook       = require(ReplicatedStorage.Shared.Util.MachineLook)
+local MachineAnimConfig = require(ReplicatedStorage.Shared.Config.MachineAnimConfig)
 
 local MachineSpawnService = {}
 
@@ -57,17 +58,35 @@ local CONSTRUCTION_VISUAL = {
 -- PRIVATE HELPERS
 -- ─────────────────────────────────────────
 
--- Cheap machines are heard on their own plot only, expensive ones across
--- the field, so the opening minute of building does not drown everything
 local function machineTier(machineType : string) : number
     local def = MachineConfig[machineType]
     return def and def.tier or 1
 end
 
-local function plotSound(name : string, machineType : string, part : BasePart?)
-    local loud = machineTier(machineType) >= SoundConfig.LOUD_MACHINE_TIER
-    SoundPlayer.playAt(name, part,
-        if loud then SoundConfig.WORLD_SOUND_MAX_DISTANCE else SoundConfig.NEAR_SOUND_MAX_DISTANCE)
+-- Some models (the Harvester) spin their gears with their own scripts. They
+-- stop while the machine is broken, and resume once the repair animation is
+-- over, because every turn the server makes overwrites the client's motion.
+local function setGearsRunning(model : Model, running : boolean)
+    for _, descendant in ipairs(model:GetDescendants()) do
+        if descendant:IsA("Script") then
+            descendant.Enabled = running
+        end
+    end
+end
+
+-- Tells every client when the owner is holding the repair prompt, so they can
+-- draw the repair. Display only: the repair itself is still the SERVICE request.
+local function watchRepairHold(owner : Player, model : Model, prompt : ProximityPrompt)
+    prompt.PromptButtonHoldBegan:Connect(function(who)
+        if who == owner and model:GetAttribute(MachineAnimConfig.BROKEN_ATTRIBUTE) then
+            model:SetAttribute(MachineAnimConfig.REPAIRING_ATTRIBUTE, true)
+        end
+    end)
+    prompt.PromptButtonHoldEnded:Connect(function(who)
+        if who == owner then
+            model:SetAttribute(MachineAnimConfig.REPAIRING_ATTRIBUTE, false)
+        end
+    end)
 end
 
 local function getPadPart(userId : number, padId : string) : BasePart?
@@ -148,7 +167,7 @@ function MachineSpawnService.spawnMachine(
     positionOnPad(part, pad)
     part.Parent = pad
     if machineTier(machineType) >= SoundConfig.BUILD_SOUND_MIN_TIER then
-        plotSound("build", machineType, pad)
+        SoundPlayer.playAtMachine("build", machineType, pad)
     end
 
     data.parts[padId] = part
@@ -209,6 +228,7 @@ function MachineSpawnService.setMachineActive(
     servicePrompt.Parent                = model.PrimaryPart
     servicePrompt.RequiresLineOfSight   = false
     servicePrompt.UIOffset              = Vector2.new(0, -40)
+    watchRepairHold(player, model, servicePrompt)
 
     -- Upgrade/inspect prompt (F) — opens the StatsPanel
     local upgradePrompt                 = Instance.new("ProximityPrompt")
@@ -226,7 +246,8 @@ function MachineSpawnService.setMachineActive(
     -- turns them on as needed once decay starts
     MachineLook.setEffectTierVisible(model, "Spark", false)
     MachineLook.setEffectTierVisible(model, "Damage", false)
-    plotSound("machineReady", machineType, pad)
+    SoundPlayer.playAtMachine("machineReady", machineType, pad)
+    model:AddTag(MachineAnimConfig.TAG)
 
     data.parts[padId] = model
 end
@@ -244,7 +265,7 @@ function MachineSpawnService.updateUpgraded(
     local model = data.parts[padId]
     if not model or not model:IsA("Model") then return end
     if machineTier(machineType) >= SoundConfig.UPGRADE_SOUND_MIN_TIER then
-        plotSound("upgrade", machineType, model.PrimaryPart)
+        SoundPlayer.playAtMachine("upgrade", machineType, model.PrimaryPart)
     end
 
     MachineLook.applyUpgrade(model, branch)
@@ -307,13 +328,23 @@ function MachineSpawnService.updateEfficiencyDisplay(
     MachineLook.setEffectTierVisible(model, "Spark", isDecaying)
     MachineLook.setEffectTierVisible(model, "Damage", isBroken)
 
-    -- A sound only when the state flips; this runs on every efficiency tick.
-    -- The model keeps its template's name, which is the machine type.
-    local wasBroken = model:GetAttribute("Broken") == true
+    -- Only when the state flips; this runs on every efficiency tick. Clients
+    -- answer the attribute with the animation and its sounds
+    -- (MachineAnimationController).
+    local brokenAttribute = MachineAnimConfig.BROKEN_ATTRIBUTE
+    local wasBroken = model:GetAttribute(brokenAttribute) == true
     if isBroken ~= wasBroken then
-        model:SetAttribute("Broken", isBroken)
-        local repairSound = SoundConfig.REPAIR_SOUNDS[model.Name] or "repair"
-        plotSound(if isBroken then "breakdown" else repairSound, model.Name, model.PrimaryPart)
+        model:SetAttribute(brokenAttribute, isBroken)
+        if isBroken then
+            setGearsRunning(model, false)
+        else
+            task.delay(MachineAnimConfig.GEAR_RESTART_DELAY, function()
+                -- it may have broken again, or been removed, in the meantime
+                if model.Parent and not model:GetAttribute(brokenAttribute) then
+                    setGearsRunning(model, true)
+                end
+            end)
+        end
     end
 end
 

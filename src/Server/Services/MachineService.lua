@@ -259,6 +259,8 @@ function MachineService.serviceMachine(
     end
 
     MachineService.recalculateIncome(player)
+    -- show it now; waiting for the next efficiency tick made the repair look late
+    getMachineSpawnService().updateEfficiencyDisplay(player, padId, getPadService().getEfficiency(player, padId))
     return true, nil
 end
 

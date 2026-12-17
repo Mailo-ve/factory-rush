@@ -2,7 +2,8 @@
 -- Owns: playing one-shot sound effects by name from SoundConfig.SFX, and
 --       the SoundGroups every sound plays through
 -- Exposes: ensureGroups (server, at start), getGroup, playAt (3D, at a
---          part), play (2D, on this screen)
+--          part), playAtMachine (3D, range depends on the machine),
+--          play (2D, on this screen)
 -- Used by the server (machines, statues: heard by everyone nearby) and by
 -- the client (UI and personal sounds)
 --
@@ -17,7 +18,8 @@ local Debris       = game:GetService("Debris")
 local RunService   = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
-local SoundConfig = require(script.Parent.Parent.Config.SoundConfig)
+local SoundConfig   = require(script.Parent.Parent.Config.SoundConfig)
+local MachineConfig = require(script.Parent.Parent.Config.MachineConfig)
 
 local SoundPlayer = {}
 
@@ -67,6 +69,7 @@ local function makeSound(name : string) : (Sound?, any)
     sound.SoundId = "rbxassetid://" .. def.id
     sound.Volume = def.volume
     sound.PlaybackSpeed = def.playbackSpeed or 1
+    sound.Looped = def.looped == true
     -- FindFirstChild, not getGroup: a one-shot must never wait
     sound.SoundGroup = SoundService:FindFirstChild("SFX")
     return sound, def
@@ -83,15 +86,26 @@ end
 
 -- 3D: the sound comes from the part and fades with distance.
 -- maxDistance (optional) is how far it carries; the default is the
--- full WORLD_SOUND_MAX_DISTANCE.
-function SoundPlayer.playAt(name : string, part : BasePart?, maxDistance : number?)
-    if not part then return end
+-- full WORLD_SOUND_MAX_DISTANCE. Returns the sound, so a looped one can be
+-- stopped early by destroying it.
+function SoundPlayer.playAt(name : string, part : BasePart?, maxDistance : number?) : Sound?
+    if not part then return nil end
     local sound, def = makeSound(name)
-    if not sound then return end
+    if not sound then return nil end
     sound.RollOffMode = Enum.RollOffMode.InverseTapered
     sound.RollOffMaxDistance = maxDistance or SoundConfig.WORLD_SOUND_MAX_DISTANCE
     sound.Parent = part
     playAndClean(sound, def)
+    return sound
+end
+
+-- Cheap machines are heard on their own plot only, expensive ones across
+-- the field, so the opening minute of building does not drown everything
+function SoundPlayer.playAtMachine(name : string, machineType : string, part : BasePart?) : Sound?
+    local def = MachineConfig[machineType]
+    local loud = def ~= nil and def.tier >= SoundConfig.LOUD_MACHINE_TIER
+    return SoundPlayer.playAt(name, part,
+        if loud then SoundConfig.WORLD_SOUND_MAX_DISTANCE else SoundConfig.NEAR_SOUND_MAX_DISTANCE)
 end
 
 -- 2D: same volume wherever the player is. Client only; on the server
