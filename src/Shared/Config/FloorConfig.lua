@@ -55,7 +55,7 @@ return {
             hint       = "Green power lines, straight from the core.",
             material   = Enum.Material.DiamondPlate,
             color      = Color3.fromRGB(30, 80, 24),
-            gamePassId = 0,
+            gamePassId = 2127662352,
             grid       = { spacing = 16, width = 0.9, color = Color3.fromRGB(70, 230, 0) },
         },
         {
@@ -64,7 +64,7 @@ return {
             hint       = "Solid gold plates. Subtle was never the plan.",
             material   = Enum.Material.SmoothPlastic,
             color      = Color3.fromRGB(255, 185, 30),
-            gamePassId = 0,
+            gamePassId = 2128312252,
             grid       = { spacing = 16, width = 0.5, color = Color3.fromRGB(255, 130, 0) },
         },
     },
