@@ -55,7 +55,7 @@ UITheme.LAYER = {
 UITheme.MARGIN = 12            -- gap from screen edges
 -- Top-left stack, top to bottom: level badge, settings button, guide card.
 -- One place for the sizes, so each piece can sit right below the one above.
--- buttonWidth: the SETTINGS / TITLES / FLOORS row under the 280-wide badge (3 x 88 + 2 gaps)
+-- buttonWidth: the SETTINGS / TITLES / COSMETICS row under the 280-wide badge (3 x 88 + 2 gaps)
 UITheme.LEFT_STACK = { top = 8, badgeHeight = 64, gap = 8, settingsHeight = 26, buttonWidth = 88 }
 UITheme.PANEL_TRANSPARENCY = 0.04   -- near solid: bright world signs must not show through text
 

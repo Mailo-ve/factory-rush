@@ -43,8 +43,10 @@ local LiveEventController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.LiveEventController)
 local TitleController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.TitleController)
-local FloorController = require(Players.LocalPlayer
-    .PlayerScripts.Client.Controllers.FloorController)
+local CosmeticsController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.CosmeticsController)
+local VictoryEffectController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.VictoryEffectController)
 local ScrapVendorController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.ScrapVendorController)
 local KeyShopController = require(Players.LocalPlayer
@@ -88,7 +90,9 @@ LiveEventController.init()
 
 TitleController.init()
 
-FloorController.init()
+CosmeticsController.init()
+
+VictoryEffectController.init()
 
 ScrapVendorController.init()
 KeyShopController.init()

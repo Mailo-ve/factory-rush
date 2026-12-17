@@ -74,6 +74,10 @@ return {
         -- the statue rising out of its pedestal; cut to the rise animation
         statueRise   = { id = 9113807632,  volume = 0.7, world = true, maxSeconds = 3 },
         thunder      = { id = 9120016256,  volume = 0.8, world = true },   -- thunder crack: Rare and Legendary reveals
+        -- victory effects
+        victoryHorn      = { id = 9114819734, volume = 0.9, playbackSpeed = 0.6, maxSeconds = 4 }, -- horn blow, slowed so it sounds huge
+        fireworkBurst    = { id = 9114361763, volume = 0.45, playbackSpeed = 1.4, maxSeconds = 2 }, -- mortar-style blast, sped up into a pop
+        victoryMeltdown  = { id = 1837830597, volume = 0.9 },              -- deep synthetic boom (APM)
 
         -- World events: the siren warns, these play when the event hits (EVENT_SOUNDS)
         eventMalfunction = { id = 9116278351, volume = 0.7 },              -- electrical bursts

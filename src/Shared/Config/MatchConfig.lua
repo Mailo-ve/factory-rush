@@ -9,6 +9,7 @@ return {
     -- money does not count, so buying is never a step back in the race.
     WIN_CONDITION           = 1000000,
     MATCH_DURATION          = 600,      -- hard cap in seconds
+    RESULTS_DURATION        = 10,       -- seconds the results stay up before everyone returns to the lobby
     COUNTDOWN_DURATION      = 15,       -- seconds before match starts (begins as soon as one player queues)
     MIN_PLAYERS             = 2,        -- match won't start below this
     MAX_PLAYERS             = 8,

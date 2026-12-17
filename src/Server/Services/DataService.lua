@@ -61,6 +61,8 @@ local TEMPLATE = {
     -- (Game Pass floors are owned on Roblox's side, never saved here);
     -- equipped = floor id, false = the default floor
     floors             = { owned = {}, equipped = false },
+    -- victory effects (VictoryEffectService): same shape as floors
+    victoryEffects     = { owned = {}, equipped = false },
 }
 
 local store = ProfileStore.New(STORE_NAME, TEMPLATE)

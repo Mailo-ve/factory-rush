@@ -40,6 +40,7 @@ local StatueHallService     = require(ServerScriptService.Server.Services.Statue
 local ScrapCrateService     = require(ServerScriptService.Server.Services.ScrapCrateService)
 local TitleService          = require(ServerScriptService.Server.Services.TitleService)
 local FloorService          = require(ServerScriptService.Server.Services.FloorService)
+local VictoryEffectService  = require(ServerScriptService.Server.Services.VictoryEffectService)
 local ScrapVendorService    = require(ServerScriptService.Server.Services.ScrapVendorService)
 local BadgeAwardService     = require(ServerScriptService.Server.Services.BadgeAwardService)
 
@@ -79,6 +80,7 @@ ScrapCrateService.init()
 BadgeAwardService.init()      -- before TitleService (it fires the first statsChanged)
 TitleService.init()
 FloorService.init()
+VictoryEffectService.init()
 ScrapVendorService.init()
 
 -- MatchManager last — starts listening for players joining

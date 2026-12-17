@@ -399,6 +399,13 @@ end
 -- Plays the whole breakdown. Runs in its own thread so it can wait.
 local function playResults(payload)
     local results = ui.results
+    animating = not payload.idle   -- the badge must not show the new XP before the bar does
+
+    -- the results open after the victory effect; start when they can be seen
+    local winScreen = playerGui:WaitForChild("WinScreen")
+    if not winScreen.Enabled then
+        winScreen:GetPropertyChangedSignal("Enabled"):Wait()
+    end
 
     if payload.idle then
         addLine("No XP this match: buy a machine to earn XP", nil, 1)
@@ -406,7 +413,6 @@ local function playResults(payload)
         return
     end
 
-    animating = true
     runFill(payload.xpBefore, payload.xpBefore)   -- show the starting bar
     local total = 0
     for i, line in ipairs(payload.lines) do

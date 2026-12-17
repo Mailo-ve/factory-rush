@@ -42,7 +42,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
   KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard, ScrapCrate, Title,
   Floor, ScrapVendor,
-  AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall, BadgeAward), `Util/` (SignPlate),
+  AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall, BadgeAward, VictoryEffect), `Util/` (SignPlate, CosmeticStore),
   `Network/` (RemoteEvent
   setup and handlers),
   `Packages/` (vendored third-party code: ProfileStore, Apache 2.0, license in `docs/third-party/`;
@@ -178,9 +178,12 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
    `docs/STATUES_SPEC.md`). Matches pay Scrap too.
 4. Cosmetics, in this order. Each one is earned with Scrap or unlocked on the level road:
    1. **Plot decor** (priority): flags, lamps, barrels, banners placed on your plot.
-      Plot floors are in (`FloorService`, `FloorConfig`, FLOORS button): Scrap floors are saved in
+      Plot floors are in (`FloorService`, `FloorConfig`, COSMETICS button): Scrap floors are saved in
       `floors.owned`; Robux floors are Game Passes, owned on Roblox's side and never saved.
-   2. **Victory effects**: what plays when you win (lightning strike, factory horn, sparks).
+   2. **Victory effects** (built, off in the live game until `VictoryEffectConfig.ENABLED` is true):
+      `VictoryEffectService` picks the winner's effect, `VictoryEffectController` draws it on each client
+      before the results open. Buying and equipping is `Server/Util/CosmeticStore`; use it for new
+      cosmetics, and move `FloorService` onto it after launch. New kinds get a tab in `CosmeticsController`.
    3. **Choosable titles** (done: `TitleService`, `TitleConfig`, TITLES window next to SETTINGS;
       unlocks are computed from saved stats, never stored as a list).
    4. Later: trails, nameplate styles, and machine skins (most art per item, so last).

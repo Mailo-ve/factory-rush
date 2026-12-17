@@ -43,6 +43,7 @@ ensureRemoteEvent(remoteEvents, "GuideEvent")
 ensureRemoteEvent(remoteEvents, "SettingsEvent")
 ensureRemoteEvent(remoteEvents, "TitleEvent")
 ensureRemoteEvent(remoteEvents, "FloorEvent")
+ensureRemoteEvent(remoteEvents, "VictoryEffectEvent")
 ensureRemoteEvent(remoteEvents, "VendorEvent")
 ensureRemoteEvent(remoteEvents, "ShopEvent")
 

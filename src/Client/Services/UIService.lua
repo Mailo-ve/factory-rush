@@ -40,6 +40,7 @@ local countdownThread = nil
 local matchTimerThread = nil
 local eventBannerThread = nil
 local noticeThread    = nil
+local showcaseThread  = nil   -- opens the results once the victory effect is done
 
 -- ─────────────────────────────────────────
 -- FORMATTING
@@ -352,7 +353,15 @@ local function onStateChanged(payload)
         stopThread(matchTimerThread)
         hideEventBanner()
         ui.hud.Enabled = false
-        ui.winScreen.Enabled = true
+        stopThread(showcaseThread)
+        if type(payload.showcase) == "table" then
+            showcaseThread = task.delay(payload.showcase.seconds, function()
+                showcaseThread = nil
+                ui.winScreen.Enabled = true
+            end)
+        else
+            ui.winScreen.Enabled = true
+        end
         local standings = payload.standings or {}
         for i, row in ipairs(ui.standingsRows) do
             local entry = standings[i]
@@ -366,6 +375,7 @@ local function onStateChanged(payload)
 
     elseif newState == GameState.WAITING then
         stopThread(matchTimerThread)
+        stopThread(showcaseThread)
         ui.hud.Enabled = false
         ui.winScreen.Enabled = false
         ui.lobbyStatus.Enabled = true

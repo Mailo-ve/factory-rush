@@ -31,7 +31,13 @@ end
 local function askToFavorite()
     if favoriteAsked or not SocialConfig.FAVORITE_PROMPT_ENABLED then return end
     favoriteAsked = true
-    task.delay(SocialConfig.FAVORITE_PROMPT_DELAY, function()
+    task.spawn(function()
+        -- the results open after the victory effect; never cover either
+        local winScreen = playerGui:WaitForChild("WinScreen")
+        if not winScreen.Enabled then
+            winScreen:GetPropertyChangedSignal("Enabled"):Wait()
+        end
+        task.wait(SocialConfig.FAVORITE_PROMPT_DELAY)
         -- pcall: an unsupported use of the API must never break the client
         pcall(AvatarEditorService.PromptSetFavorite, AvatarEditorService,
             game.PlaceId, Enum.AvatarItemType.Asset, true)

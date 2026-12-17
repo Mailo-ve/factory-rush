@@ -25,6 +25,7 @@ local WinConditionManager   = require(ServerScriptService.Server.Managers.WinCon
 
 local PlotSetup             = require(ServerScriptService.Server.Services.PlotSetup)
 local FloorService          = require(ServerScriptService.Server.Services.FloorService)
+local VictoryEffectService  = require(ServerScriptService.Server.Services.VictoryEffectService)
 local MachineSpawnService   = require(ServerScriptService.Server.Services.MachineSpawnService)
 local PadService            = require(ServerScriptService.Server.Services.PadService)
 
@@ -260,7 +261,8 @@ local function endMatch(winnerPlayer : Player?)
     end
     MatchStatsService.finish(winnerPlayer)   -- reads money, so before cleanup
 
-    transitionTo(GameState.ENDING, finishedPlayers, { standings = standings })
+    local showcase = VictoryEffectService.getShowcase(winnerPlayer)   -- needs the winner's body, so before cleanup
+    transitionTo(GameState.ENDING, finishedPlayers, { standings = standings, showcase = showcase })
 
     for _, player in ipairs(finishedPlayers) do
         local isWinner = winnerPlayer ~= nil and player.UserId == winnerPlayer.UserId
@@ -278,7 +280,9 @@ local function endMatch(winnerPlayer : Player?)
     EventManager.stopEvents()
     BotManager.clearBots()
 
-    task.delay(10, function()
+    -- the victory effect plays first, then the results get their full time
+    local showcaseSeconds = showcase and showcase.seconds or 0
+    task.delay(showcaseSeconds + MatchConfig.RESULTS_DURATION, function()
         for _, player in ipairs(finishedPlayers) do
             if ParticipantService.isHuman(player) and player.Parent then
                 PlotSetup.teleportPlayerToLobby(player)
