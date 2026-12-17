@@ -48,14 +48,14 @@ return {
             name       = "Fireworks",
             hint       = "Colorful rockets over the field.",
             color      = Color3.fromRGB(255, 96, 150),
-            gamePassId = 0,
+            gamePassId = 2127434427,
         },
         {
             id         = "CoreMeltdown",
             name       = "Core Meltdown",
             hint       = "A green beam to the sky and a shockwave.",
             color      = Color3.fromRGB(70, 230, 0),
-            gamePassId = 0,
+            gamePassId = 2127494424,
         },
     },
 }
