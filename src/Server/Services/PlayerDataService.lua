@@ -74,6 +74,8 @@ function PlayerDataService.initPlayer(player : Player)
 
     local session = { profile = profile, lastSaveAt = 0, savePending = false }
     sessions[player.UserId] = session
+    -- the HUD Scrap counter reads balances from attributes
+    require(ServerScriptService.Server.Services.CurrencyService).publishAll(player)
 
     -- Fires when the session ends for any reason: the player left, or
     -- another server took the lock (they joined somewhere else). Either
