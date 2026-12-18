@@ -3,7 +3,7 @@
 -- Runs server-side so all players see changes simultaneously
 -- Exposes: initPlayer, removePlayer, spawnMachine,
 --          setMachineActive, updateUpgraded, updateEfficiencyDisplay,
---          setFrozen, despawnMachine
+--          setFrozen, setTypeTag, despawnMachine
 -- Does not: calculate income, manage pad states, handle purchases,
 --           know game rules, look up plot models itself
 -- CHANGED: active machines are now cloned from real multi-part models
@@ -24,6 +24,7 @@ local SoundPlayer       = require(ReplicatedStorage.Shared.Util.SoundPlayer)
 local MachineLook       = require(ReplicatedStorage.Shared.Util.MachineLook)
 local MachineAnimConfig = require(ReplicatedStorage.Shared.Config.MachineAnimConfig)
 local SabotageConfig    = require(ReplicatedStorage.Shared.Config.SabotageConfig)
+local OverclockConfig   = require(ReplicatedStorage.Shared.Config.OverclockConfig)
 
 local MachineSpawnService = {}
 
@@ -63,6 +64,40 @@ local function watchRepairHold(owner : Player, model : Model, prompt : Proximity
     prompt.PromptButtonHoldEnded:Connect(function(who)
         if who == owner then
             model:SetAttribute(MachineAnimConfig.REPAIRING_ATTRIBUTE, false)
+        end
+    end)
+end
+
+-- Lazy: SabotageService reaches back into this service
+local function getSabotageService()
+    return require(game:GetService("ServerScriptService").Server.Services.SabotageService)
+end
+
+-- PvP Break: a prompt for rivals (RivalPromptController hides it from the
+-- owner, and hides the owner's prompts from rivals). Holding it warns the
+-- owner; finishing it asks SabotageService, which checks every rule.
+local function addBreakPrompt(owner, model : Model, machineType : string)
+    local prompt                 = Instance.new("ProximityPrompt")
+    prompt.Name                  = "BreakPrompt"
+    prompt.ActionText            = "Break"
+    prompt.ObjectText            = "Sabotage all " .. machineType .. "s"
+    prompt.KeyboardKeyCode       = Enum.KeyCode.E
+    prompt.MaxActivationDistance = SabotageConfig.BREAK_PROMPT_DISTANCE
+    prompt.HoldDuration          = SabotageConfig.BREAK_HOLD_SECONDS
+    prompt.RequiresLineOfSight   = false
+    prompt.Parent                = model.PrimaryPart
+
+    prompt.PromptButtonHoldBegan:Connect(function(who)
+        if who.UserId ~= owner.UserId then
+            getSabotageService().alarmOwner(who, owner, machineType)
+        end
+    end)
+    prompt.Triggered:Connect(function(who)
+        if who.UserId == owner.UserId then return end
+        local ok, reason = getSabotageService().breakMachines(who, owner.UserId, machineType)
+        if not ok then
+            require(game:GetService("ServerScriptService").Server.Services.NotificationService)
+                .notify(who, reason or "Can't break that right now", "error")
         end
     end)
 end
@@ -179,9 +214,13 @@ function MachineSpawnService.setMachineActive(
     if not model or not pad then return end
     model:SetAttribute(MachineAnimConfig.BUILD_TIME_ATTRIBUTE, nil)
     -- finished while its type is frozen by PvP: it joins the freeze
-    local SabotageService = require(game:GetService("ServerScriptService").Server.Services.SabotageService)
-    if SabotageService.isFrozen(player, machineType) then
+    if getSabotageService().isFrozen(player, machineType) then
         model:AddTag(SabotageConfig.FROZEN_TAG)
+    end
+    -- and the same for an Overclock running on its type
+    local OverclockService = require(game:GetService("ServerScriptService").Server.Services.OverclockService)
+    if OverclockService.getMultiplier(player, machineType) ~= 1 then
+        model:AddTag(OverclockConfig.TAG)
     end
 
     -- Service prompt (E) — quick, resets efficiency, no menu
@@ -209,6 +248,10 @@ function MachineSpawnService.setMachineActive(
     upgradePrompt.Parent                = model.PrimaryPart
     upgradePrompt.RequiresLineOfSight   = false
     upgradePrompt.UIOffset              = Vector2.new(0, 40)
+
+    if SabotageConfig.ENABLED then
+        addBreakPrompt(player, model, machineType)
+    end
 
     SoundPlayer.playAtMachine("machineReady", machineType, pad)
 end
@@ -328,6 +371,20 @@ function MachineSpawnService.setFrozen(player, machineType : string, isFrozen : 
             local efficiency = model:GetAttribute(MachineAnimConfig.EFFICIENCY_ATTRIBUTE)
                 or MaintenanceConfig.STARTING_EFFICIENCY
             MachineSpawnService.updateEfficiencyDisplay(player, padId, efficiency)
+        end
+    end
+end
+
+-- Adds or removes a CollectionService tag on every built machine of one type
+-- (Overclock uses it; clients draw on the tag)
+function MachineSpawnService.setTypeTag(player, machineType : string, tag : string, on : boolean)
+    local data = playerData[player.UserId]
+    if not data then return end
+    for padId, model in pairs(data.parts) do
+        if padId:match(PlotConfig.PAD_NAME_PATTERN) == machineType and model:IsA("Model")
+            and model:GetAttribute(MachineAnimConfig.BUILD_TIME_ATTRIBUTE) == nil
+        then
+            if on then model:AddTag(tag) else model:RemoveTag(tag) end
         end
     end
 end

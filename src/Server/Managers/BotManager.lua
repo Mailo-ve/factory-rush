@@ -13,6 +13,8 @@
 -- its build order. Its body walks to that pad, then the action runs
 -- through MachineService, which re-checks money and pad state exactly as
 -- it does for a player's request.
+-- With PvP on, Hard bots also Freeze and Break (SabotageService checks the
+-- same rules as for players) and thaw their own frozen machines.
 
 local ReplicatedStorage   = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -22,6 +24,7 @@ local MatchConfig       = require(ReplicatedStorage.Shared.Config.MatchConfig)
 local MachineConfig     = require(ReplicatedStorage.Shared.Config.MachineConfig)
 local MaintenanceConfig = require(ReplicatedStorage.Shared.Config.MaintenanceConfig)
 local PadState          = require(ReplicatedStorage.Shared.State.PadState)
+local SabotageConfig    = require(ReplicatedStorage.Shared.Config.SabotageConfig)
 
 local ParticipantService = require(ServerScriptService.Server.Services.ParticipantService)
 local BotAvatarService   = require(ServerScriptService.Server.Services.BotAvatarService)
@@ -48,6 +51,9 @@ local function getPlotSetup()
 end
 local function getPlayerDataService()
     return require(ServerScriptService.Server.Services.PlayerDataService)
+end
+local function getSabotageService()
+    return require(ServerScriptService.Server.Services.SabotageService)
 end
 
 local BotManager = {}
@@ -103,6 +109,9 @@ local function newBot(index : number)
         coverPending = false,   -- Floor Is Lava: walking to cover right now
         coverRoot    = nil,     -- Floor Is Lava: the body that already found cover
         nextThinkAt  = 0,
+        -- PvP (only for difficulties in SabotageConfig.BOT_ATTACK_DIFFICULTIES)
+        nextAttackAt = math.huge,   -- set when the match starts
+        thawAt       = nil,         -- when this bot reacts to its own frozen machines
     }
 end
 
@@ -255,9 +264,132 @@ local function findOverdrive(bot)
     return nil
 end
 
+-- ─────────────────────────────────────────
+-- PVP (Freeze and Break, see docs/PVP_SPEC.md)
+-- ─────────────────────────────────────────
+
+local function botAttacks() : boolean
+    return SabotageConfig.ENABLED and SabotageConfig.BOT_ATTACK_DIFFICULTIES[difficulty.name] == true
+end
+
+local function scheduleNextAttack(bot, fromNow : number?)
+    local range = SabotageConfig.BOT_ATTACK_INTERVAL
+    bot.nextAttackAt = os.clock() + (fromNow or rng:NextNumber(range[1], range[2]))
+end
+
+-- A frozen machine type of its own: thaw it after a short, human-like delay.
+-- Thawing is the same SERVICE a player's hold sends (MachineService).
+local function findThaw(bot)
+    local frozenTypes = getSabotageService().getFrozenTypes(bot)
+    if #frozenTypes == 0 then
+        bot.thawAt = nil
+        return nil
+    end
+    if not bot.thawAt then
+        local range = SabotageConfig.BOT_THAW_DELAY
+        bot.thawAt = os.clock() + rng:NextNumber(range[1], range[2])
+    end
+    if os.clock() < bot.thawAt then return nil end
+
+    local pads = getPadService().getPlayerPads(bot)
+    for padId, record in pairs(pads or {}) do
+        if record.state == PadState.ACTIVE and record.machineType == frozenTypes[1] then
+            bot.thawAt = nil
+            return { action = "SERVICE", padId = padId }
+        end
+    end
+    return nil
+end
+
+-- A running machine of this type on someone's plot, to walk up to
+local function findRivalPad(target, machineType : string) : BasePart?
+    local plotId    = getPlotManager().getPlotForPlayer(target)
+    local plotModel = plotId and getPlotSetup().getPlotModel(plotId)
+    local pads      = getPadService().getPlayerPads(target)
+    if not plotModel or not pads then return nil end
+    for padId, record in pairs(pads) do
+        if record.state == PadState.ACTIVE and record.machineType == machineType then
+            return plotModel:FindFirstChild(padId)
+        end
+    end
+    return nil
+end
+
+-- Picks a move against the leader it is allowed to hit. Freeze is used from
+-- its own console; Break means walking over to the rival's machine.
+local function findAttack(bot)
+    if not botAttacks() or os.clock() < bot.nextAttackAt then return nil end
+    local Sabotage = getSabotageService()
+
+    local targets = Sabotage.getTargets(bot)
+    table.sort(targets, function(a, b) return a.earned > b.earned end)
+    local move = rng:NextNumber() < SabotageConfig.BOT_BREAK_SHARE and "BREAK" or "FREEZE"
+
+    for _, target in ipairs(targets) do
+        local types = {}
+        for machineType in pairs(target.machines) do table.insert(types, machineType) end
+        -- a random type, so a bot does not always pick the same one
+        for i = #types, 2, -1 do
+            local j = rng:NextInteger(1, i)
+            types[i], types[j] = types[j], types[i]
+        end
+        for _, machineType in ipairs(types) do
+            if Sabotage.checkMove(bot, target.userId, machineType, move) then
+                local act = { action = move, targetUserId = target.userId, machineType = machineType }
+                if move == "FREEZE" then
+                    local plotId    = getPlotManager().getPlotForPlayer(bot)
+                    local plotModel = plotId and getPlotSetup().getPlotModel(plotId)
+                    -- the console can be a Model (no Position of its own): walk to one of its parts
+                    local console = plotModel and plotModel:FindFirstChild("KeyMachine")
+                    if console and console:IsA("Model") then
+                        console = console.PrimaryPart or console:FindFirstChildWhichIsA("BasePart", true)
+                    end
+                    act.walkTo = console
+                else
+                    act.walkTo = findRivalPad(ParticipantService.getByUserId(target.userId), machineType)
+                    act.walkTimeout = SabotageConfig.BOT_BREAK_WALK_TIMEOUT
+                    if not act.walkTo then continue end
+                end
+                return act
+            end
+        end
+        -- the leader is shielded or protected: only then look further down
+    end
+    scheduleNextAttack(bot, 5)   -- nobody to hit right now; look again soon
+    return nil
+end
+
+-- Runs a Freeze or Break. A Break is held like a player holds it: the owner
+-- gets the same warning and the same few seconds to react.
+local function performAttack(bot, act) : boolean
+    local Sabotage = getSabotageService()
+    scheduleNextAttack(bot)
+    if act.action == "FREEZE" then
+        return Sabotage.freeze(bot, act.targetUserId, act.machineType)
+    end
+
+    local root = BotAvatarService.getRootPart(bot)
+    if root and act.walkTo
+        and (root.Position - act.walkTo.Position).Magnitude > SabotageConfig.BOT_BREAK_REACH
+    then
+        return false   -- never got there; a Break needs to be at the machine
+    end
+    local owner = ParticipantService.getByUserId(act.targetUserId)
+    if not owner then return false end
+    Sabotage.alarmOwner(bot, owner, act.machineType)
+    task.wait(SabotageConfig.BREAK_HOLD_SECONDS)
+    return Sabotage.breakMachines(bot, act.targetUserId, act.machineType)
+end
+
 local function decide(bot)
+    local thaw = findThaw(bot)
+    if thaw then return thaw end
+
     local repair = findRepair(bot)
     if repair then return repair end
+
+    local attack = findAttack(bot)
+    if attack then return attack end
 
     while bot.stepIndex <= #bot.steps do
         local act, reason = resolveStep(bot, bot.steps[bot.stepIndex])
@@ -288,6 +420,8 @@ local function perform(bot, act)
         ok = MachineService.serviceMachine(bot, act.padId)
     elseif act.action == "OVERDRIVE" then
         ok = getOverdriveService().purchase(bot)
+    elseif act.action == "FREEZE" or act.action == "BREAK" then
+        ok = performAttack(bot, act)
     end
 
     -- advance the build order only when the planned step actually happened
@@ -369,8 +503,9 @@ local function think(bot)
     end
 
     bot.busy = true
-    -- Overdrive has no pad, so the bot just pauses briefly and buys
-    local pad = act.padId and getPadPart(bot, act.padId)
+    -- Overdrive has no pad, so the bot just pauses briefly and buys.
+    -- PvP moves walk to their own spot: its console, or the rival's machine.
+    local pad = act.walkTo or (act.padId and getPadPart(bot, act.padId))
     local function onArrive()
         -- the match may have ended, or a hazard started, while walking
         if bot.active and not isTakingCover(bot) then
@@ -380,7 +515,14 @@ local function think(bot)
         scheduleNextThink(bot)
     end
 
-    if pad then
+    if pad and act.walkTimeout then
+        -- a rival's plot is far: a longer walk, stopping beside the machine
+        local root = BotAvatarService.getRootPart(bot)
+        local away = root and Vector3.new(root.Position.X - pad.Position.X, 0, root.Position.Z - pad.Position.Z)
+        local side = (away and away.Magnitude > 0.1) and away.Unit or Vector3.zAxis
+        BotAvatarService.walkToPosition(bot, pad.Position + side * BotConfig.STAND_OFF_DISTANCE,
+            act.walkTimeout, onArrive)
+    elseif pad then
         BotAvatarService.walkTo(bot, pad, onArrive)
     else
         task.delay(BotConfig.NO_AVATAR_ACTION_DELAY, onArrive)
@@ -426,6 +568,9 @@ function BotManager.startBots()
         end
         bot.active = true
         scheduleNextThink(bot)
+        -- the first attack comes some time after PvP opens, not the moment it does
+        scheduleNextAttack(bot, SabotageConfig.MATCH_LOCK_SECONDS
+            + rng:NextNumber(SabotageConfig.BOT_ATTACK_INTERVAL[1], SabotageConfig.BOT_ATTACK_INTERVAL[2]))
     end
 
     if loopThread or #bots == 0 then return end

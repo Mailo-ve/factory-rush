@@ -2,9 +2,9 @@
 -- Owns: each plot's key machine — the in-world device players use keys
 --       on — including its prompt text and what using it does
 -- Exposes: init, setupForPlayer, removePlayer, sendState, useKey,
---          useKeyFromWindow, freeze
+--          useKeyFromWindow, freeze, overclock
 -- With PvP on (SabotageConfig.ENABLED) the prompt opens the Key Machine
--- window (KeyMachineController); requests come back through
+-- window (ChaosConsoleController); requests come back through
 -- KeyMachineEventHandler. With PvP off it uses the next key straight away.
 -- Doesn't know what any key does — ItemConfig's effect field says that.
 -- Any ItemConfig entry with usedAt = "KeyMachine" works here.
@@ -30,6 +30,9 @@ local function getEventManager()
 end
 local function getSabotageService()
     return require(ServerScriptService.Server.Services.SabotageService)
+end
+local function getOverclockService()
+    return require(ServerScriptService.Server.Services.OverclockService)
 end
 
 local KeyMachineService = {}
@@ -84,7 +87,7 @@ end
 
 local function refresh(player : Player)
     local machine = machines[player.UserId]
-    if machine and machine.prompt.Parent then
+    if machine and machine.prompt.Parent and not SabotageConfig.ENABLED then
         machine.prompt.ObjectText = formatKeyCount(getTotalKeys(player))
     end
 end
@@ -162,15 +165,17 @@ function KeyMachineService.sendState(player : Player, open : boolean?)
         open     = open == true,
         keys     = keys,
         cooldown = Sabotage.getCooldownLeft(player),
+        breakCooldown = Sabotage.getCooldownLeft(player, "BREAK"),
         lock     = Sabotage.getLockLeft(),
         targets  = Sabotage.getTargets(player),
+        overclock = getOverclockService().getState(player),
     })
 end
 
 -- A USE_KEY request from the window
 function KeyMachineService.useKeyFromWindow(player : Player, itemName : string)
     if not isAtMachine(player) then
-        getNotificationService().notify(player, "Stand at your Key Machine to use it.", "error")
+        getNotificationService().notify(player, "Stand at your " .. SabotageConfig.CONSOLE_NAME .. " to use it.", "error")
         return
     end
     if KeyMachineService.useKey(player, itemName) then
@@ -183,12 +188,26 @@ end
 function KeyMachineService.freeze(player : Player, targetUserId : number, machineType : string)
     if not SabotageConfig.ENABLED then return end
     if not isAtMachine(player) then
-        getNotificationService().notify(player, "Stand at your Key Machine to use it.", "error")
+        getNotificationService().notify(player, "Stand at your " .. SabotageConfig.CONSOLE_NAME .. " to use it.", "error")
         return
     end
     local ok, reason = getSabotageService().freeze(player, targetUserId, machineType)
     if not ok then
         getNotificationService().notify(player, reason or "Can't freeze right now", "error")
+    end
+    KeyMachineService.sendState(player)
+end
+
+-- An OVERCLOCK request from the window (one of their own machine types)
+function KeyMachineService.overclock(player : Player, machineType : string)
+    if not SabotageConfig.ENABLED then return end
+    if not isAtMachine(player) then
+        getNotificationService().notify(player, "Stand at your " .. SabotageConfig.CONSOLE_NAME .. " to use it.", "error")
+        return
+    end
+    local ok, reason = getOverclockService().start(player, machineType)
+    if not ok then
+        getNotificationService().notify(player, reason or "Can't overclock right now", "error")
     end
     KeyMachineService.sendState(player)
 end
@@ -243,7 +262,9 @@ function KeyMachineService.setupForPlayer(player : Player, plotModel : Model)
     local prompt                 = Instance.new("ProximityPrompt")
     prompt.Name                   = "KeyMachinePrompt"
     prompt.ActionText              = SabotageConfig.ENABLED and "Open" or "Insert Key"
-    prompt.ObjectText               = formatKeyCount(getTotalKeys(player))
+    -- with PvP on it is the Chaos Console (keys, Freeze); the key count moves into its window
+    prompt.ObjectText               = SabotageConfig.ENABLED and SabotageConfig.CONSOLE_NAME
+        or formatKeyCount(getTotalKeys(player))
     prompt.KeyboardKeyCode           = Enum.KeyCode.E
     prompt.MaxActivationDistance      = PlotConfig.KEY_MACHINE_PROMPT_DISTANCE
     prompt.HoldDuration                = PlotConfig.KEY_MACHINE_HOLD_DURATION

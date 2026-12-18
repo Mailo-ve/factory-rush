@@ -6,6 +6,7 @@
 --          releasePad, releaseAllPads, getPlayerPads,
 --          getEfficiency, getAverageEfficiency, serviceMachine,
 --          isPadUpgraded, setPadUpgraded,
+--          breakAllActiveMachines, breakMachinesOfType, wearMachinesOfType,
 --          startDecayTick, stopDecayTick
 -- Does not: spawn visuals, calculate income, handle purchases,
 --           know anything about the physical world
@@ -294,6 +295,44 @@ function PadService.breakAllActiveMachines()
             MachineService.recalculateIncome(player)
         end
     end
+end
+
+-- Breaks down every ACTIVE machine of one type on one plot (PvP Break).
+-- Returns the padIds it broke, so the caller can update their displays.
+function PadService.breakMachinesOfType(player, machineType : string) : {string}
+    local broken = {}
+    local pads = playerPads[player.UserId]
+    if not pads then return broken end
+    for padId, record in pairs(pads) do
+        if record.state == PadState.ACTIVE and record.machineType == machineType then
+            record.efficiency = MaintenanceConfig.BREAKDOWN_EFFICIENCY
+            record.isDecaying = false
+            table.insert(broken, padId)
+        end
+    end
+    return broken
+end
+
+-- Overclock's price: every ACTIVE machine of one type loses `wear` efficiency
+-- (not below the floor), and each burns out (breaks down) with `burnoutChance`.
+-- Returns { padId, burnt } for each machine, so the caller can update displays.
+function PadService.wearMachinesOfType(player, machineType : string, wear : number, burnoutChance : number)
+    local results = {}
+    local pads = playerPads[player.UserId]
+    if not pads then return results end
+    for padId, record in pairs(pads) do
+        if record.state == PadState.ACTIVE and record.machineType == machineType then
+            local burnt = math.random() < burnoutChance
+            if burnt then
+                record.efficiency = MaintenanceConfig.BREAKDOWN_EFFICIENCY
+                record.isDecaying = false
+            elseif record.efficiency > MaintenanceConfig.BREAKDOWN_EFFICIENCY then
+                record.efficiency = math.max(MaintenanceConfig.EFFICIENCY_FLOOR, record.efficiency - wear)
+            end
+            table.insert(results, { padId = padId, burnt = burnt })
+        end
+    end
+    return results
 end
 
 -- Starts the decay tick. After each pass, tells MachineService to

@@ -38,6 +38,9 @@ end
 local function getSabotageService()
     return require(ServerScriptService.Server.Services.SabotageService)
 end
+local function getOverclockService()
+    return require(ServerScriptService.Server.Services.OverclockService)
+end
 
 local MachineService = {}
 
@@ -102,10 +105,13 @@ function MachineService.recalculateIncome(player : Player)
 
     local PadService      = getPadService()
     local Sabotage        = getSabotageService()
-    -- a machine type frozen by PvP earns nothing until it thaws
+    local Overclock       = getOverclockService()
+    -- a machine type frozen by PvP earns nothing until it thaws, and an
+    -- overclocked one earns more (both live in the Chaos Console)
     local function efficiencyOf(machineType : string) : number
         if Sabotage.isFrozen(player, machineType) then return 0 end
         return PadService.getAverageEfficiency(player, machineType) / 100
+            * Overclock.getMultiplier(player, machineType)
     end
 
     local harvesterIncome = 0

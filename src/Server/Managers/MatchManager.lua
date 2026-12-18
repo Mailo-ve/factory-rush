@@ -21,6 +21,7 @@ local MachineService        = require(ServerScriptService.Server.Services.Machin
 local MatchStatsService     = require(ServerScriptService.Server.Services.MatchStatsService)
 local OverdriveService      = require(ServerScriptService.Server.Services.OverdriveService)
 local SabotageService       = require(ServerScriptService.Server.Services.SabotageService)
+local OverclockService      = require(ServerScriptService.Server.Services.OverclockService)
 local PlotManager           = require(ServerScriptService.Server.Managers.PlotManager)
 local WinConditionManager   = require(ServerScriptService.Server.Managers.WinConditionManager)
 
@@ -221,6 +222,7 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
     StatueService.release(player)
     OverdriveService.removePlayer(player)
     SabotageService.removePlayer(player)
+    OverclockService.removePlayer(player)
     activePlayers[player.UserId] = nil
 end
 
@@ -241,6 +243,7 @@ local function endMatch(winnerPlayer : Player?)
     ModifierManager.clearModifier()
     StatueService.stopReveals()   -- no statue appears after the match is over
     SabotageService.clearAll()    -- thaw everything and let frozen characters go
+    OverclockService.clearAll()
 
     if matchTimerThread and coroutine.running() ~= matchTimerThread then
         task.cancel(matchTimerThread)

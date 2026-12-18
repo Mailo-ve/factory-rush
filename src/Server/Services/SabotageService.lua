@@ -1,14 +1,21 @@
 -- SabotageService.lua
 -- Owns: PvP for the current match. Who can hit whom (lock, shields, last
---       place, cooldowns) and which machine types are frozen right now.
--- Exposes: beginMatch, removePlayer, clearAll, isFrozen, freeze, thaw,
+--       place, cooldowns), which machine types are frozen right now, and
+--       what Freeze and Break do.
+-- Exposes: beginMatch, removePlayer, clearAll, isFrozen, getFrozenTypes,
+--          freeze, breakMachines, thaw, alarmOwner, checkMove,
 --          getCooldownLeft, getLockLeft, getTargets
 -- Does not: build UI, validate client payloads (KeyMachineEventHandler
---           does), or draw anything (it tags models; FreezeController draws)
+--           does), draw anything (it tags models; FreezeController draws),
+--           or decide what bots do (BotManager does)
 --
--- A frozen machine type earns nothing until it thaws: MachineService reads
--- isFrozen when it adds up income. Rules and numbers: docs/PVP_SPEC.md and
--- SabotageConfig. Everything resets every match; nothing is saved.
+-- Two moves (docs/PVP_SPEC.md):
+--   Freeze  from your own Chaos Console. One machine type on the target plot
+--           earns nothing for a few seconds (MachineService reads isFrozen),
+--           and the target's character is held for a moment.
+--   Break   hold E on a rival's machine at their plot. Every machine of that
+--           type breaks down and has to be repaired as usual.
+-- Everything resets every match; nothing is saved.
 
 local ReplicatedStorage   = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -43,6 +50,12 @@ end
 
 local SabotageService = {}
 
+-- Each move's own cooldown, and its name in messages
+local MOVES = {
+    FREEZE = { cooldown = SabotageConfig.FREEZE_COOLDOWN, label = "Freeze" },
+    BREAK  = { cooldown = SabotageConfig.BREAK_COOLDOWN,  label = "Break" },
+}
+
 -- ─────────────────────────────────────────
 -- PRIVATE STATE
 -- ─────────────────────────────────────────
@@ -51,7 +64,8 @@ local matchStartedAt = nil   -- os.clock() at beginMatch; nil outside a match
 local participants   = {}    -- [userId] = participant (Player or bot table)
 local frozen         = {}    -- [userId] = { [machineType] = thaw thread }
 local shieldUntil    = {}    -- [userId] = os.clock() when their shield ends
-local cooldownUntil  = {}    -- [userId] = os.clock() when they can freeze again
+local cooldownUntil  = {}    -- [move] = { [userId] = os.clock() when it is ready again }
+local lastAlarm      = {}    -- [userId] = os.clock() of the last "someone is breaking" notice
 local stuckRoots     = {}    -- [rootPart] = thread that lets the character go
 
 -- ─────────────────────────────────────────
@@ -65,6 +79,12 @@ end
 
 local function pluralName(machineType : string) : string
     return machineType .. "s"
+end
+
+local function cancel(thread)
+    if thread and coroutine.running() ~= thread then
+        task.cancel(thread)
+    end
 end
 
 -- [machineType] = how many of that type are running on the plot
@@ -127,9 +147,7 @@ end
 
 local function releaseAllCharacters()
     for root, thread in pairs(stuckRoots) do
-        if coroutine.running() ~= thread then
-            task.cancel(thread)
-        end
+        cancel(thread)
         if root.Parent then
             root.Anchored = false
             root.Parent:RemoveTag(SabotageConfig.FROZEN_TAG)
@@ -145,11 +163,17 @@ local function endFreeze(participant, machineType : string)
     if not thread then return end
 
     byType[machineType] = nil
-    if coroutine.running() ~= thread then
-        task.cancel(thread)
-    end
+    cancel(thread)
     getMachineSpawnService().setFrozen(participant, machineType, false)
     getMachineService().recalculateIncome(participant)
+end
+
+-- A move landed: start the attacker's cooldown and the target's shield
+local function recordHit(attacker, targetUserId : number, move : string)
+    local now = os.clock()
+    cooldownUntil[move] = cooldownUntil[move] or {}
+    cooldownUntil[move][attacker.UserId] = now + MOVES[move].cooldown
+    shieldUntil[targetUserId] = now + SabotageConfig.SHIELD_SECONDS
 end
 
 -- ─────────────────────────────────────────
@@ -167,27 +191,24 @@ end
 
 -- A participant leaving the match (or the match ending for them)
 function SabotageService.removePlayer(participant)
-    local byType = frozen[participant.UserId]
-    if byType then
-        for _, thread in pairs(byType) do
-            if coroutine.running() ~= thread then
-                task.cancel(thread)
-            end
-        end
+    local userId = participant.UserId
+    for _, thread in pairs(frozen[userId] or {}) do
+        cancel(thread)
     end
-    frozen[participant.UserId]        = nil
-    participants[participant.UserId]  = nil
-    shieldUntil[participant.UserId]   = nil
-    cooldownUntil[participant.UserId] = nil
+    frozen[userId]       = nil
+    participants[userId] = nil
+    shieldUntil[userId]  = nil
+    lastAlarm[userId]    = nil
+    for _, byUser in pairs(cooldownUntil) do
+        byUser[userId] = nil
+    end
 end
 
 -- Match over: cancel every timer and let every character go
 function SabotageService.clearAll()
     for _, byType in pairs(frozen) do
         for _, thread in pairs(byType) do
-            if coroutine.running() ~= thread then
-                task.cancel(thread)
-            end
+            cancel(thread)
         end
     end
     releaseAllCharacters()
@@ -196,6 +217,7 @@ function SabotageService.clearAll()
     frozen         = {}
     shieldUntil    = {}
     cooldownUntil  = {}
+    lastAlarm      = {}
 end
 
 function SabotageService.isFrozen(participant, machineType : string) : boolean
@@ -203,8 +225,19 @@ function SabotageService.isFrozen(participant, machineType : string) : boolean
     return byType ~= nil and byType[machineType] ~= nil
 end
 
-function SabotageService.getCooldownLeft(participant) : number
-    return secondsLeft(cooldownUntil[participant.UserId])
+-- The machine types frozen on this participant's plot right now
+function SabotageService.getFrozenTypes(participant) : {string}
+    local list = {}
+    for machineType in pairs(frozen[participant.UserId] or {}) do
+        table.insert(list, machineType)
+    end
+    return list
+end
+
+-- move: "FREEZE" (default) or "BREAK"
+function SabotageService.getCooldownLeft(participant, move : string?) : number
+    local byUser = cooldownUntil[move or "FREEZE"]
+    return secondsLeft(byUser and byUser[participant.UserId])
 end
 
 -- Seconds until PvP opens this match (0 once it is open)
@@ -213,15 +246,47 @@ function SabotageService.getLockLeft() : number
     return secondsLeft(matchStartedAt + SabotageConfig.MATCH_LOCK_SECONDS)
 end
 
--- Everyone this attacker could aim at, for the Key Machine window:
--- { userId, name, shield (seconds), lastPlace, machines = { [type] = count } }
+-- Every rule both moves share. Returns the target, or nil and a reason the
+-- attacker can read. Bots ask this too, before they walk anywhere.
+function SabotageService.checkMove(attacker, targetUserId : number, machineType : string, move : string)
+    if not SabotageConfig.ENABLED then return nil, "PvP is off" end
+    if not matchStartedAt or not participants[attacker.UserId] then
+        return nil, "You are not in a match"
+    end
+    local target = participants[targetUserId]
+    if not target or targetUserId == attacker.UserId then
+        return nil, "That player is not in this match"
+    end
+    if SabotageService.getLockLeft() > 0 then
+        return nil, "PvP opens in " .. math.ceil(SabotageService.getLockLeft()) .. "s"
+    end
+    local cooldown = SabotageService.getCooldownLeft(attacker, move)
+    if cooldown > 0 then
+        return nil, MOVES[move].label .. " is recharging (" .. math.ceil(cooldown) .. "s)"
+    end
+    if secondsLeft(shieldUntil[targetUserId]) > 0 then
+        return nil, target.DisplayName .. " is shielded"
+    end
+    if isLastPlace(target) then
+        return nil, target.DisplayName .. " is in last place"
+    end
+    if (activeCounts(target)[machineType] or 0) == 0 then
+        return nil, target.DisplayName .. " has no " .. pluralName(machineType) .. " running"
+    end
+    return target, nil
+end
+
+-- Everyone this attacker could aim at, for the Chaos Console window and bots:
+-- { userId, name, earned, shield (seconds), lastPlace, machines = { [type] = count } }
 function SabotageService.getTargets(attacker) : {any}
+    local Economy = getEconomyService()
     local list = {}
     for userId, participant in pairs(participants) do
         if userId ~= attacker.UserId then
             table.insert(list, {
                 userId    = userId,
                 name      = participant.DisplayName,
+                earned    = Economy.getEarned(participant),
                 shield    = secondsLeft(shieldUntil[userId]),
                 lastPlace = isLastPlace(participant),
                 machines  = activeCounts(participant),
@@ -235,34 +300,9 @@ end
 -- Freezes every running machine of one type on the target's plot.
 -- Returns true, or false and a reason the attacker can read.
 function SabotageService.freeze(attacker, targetUserId : number, machineType : string) : (boolean, string?)
-    if not SabotageConfig.ENABLED then return false, "PvP is off" end
-    if not matchStartedAt or not participants[attacker.UserId] then
-        return false, "You are not in a match"
-    end
-    local target = participants[targetUserId]
-    if not target or targetUserId == attacker.UserId then
-        return false, "That player is not in this match"
-    end
-    if SabotageService.getLockLeft() > 0 then
-        return false, "PvP opens in " .. math.ceil(SabotageService.getLockLeft()) .. "s"
-    end
-    local cooldown = SabotageService.getCooldownLeft(attacker)
-    if cooldown > 0 then
-        return false, "Freeze is recharging (" .. math.ceil(cooldown) .. "s)"
-    end
-    if secondsLeft(shieldUntil[targetUserId]) > 0 then
-        return false, target.DisplayName .. " is shielded"
-    end
-    if isLastPlace(target) then
-        return false, target.DisplayName .. " is in last place"
-    end
-    if (activeCounts(target)[machineType] or 0) == 0 then
-        return false, target.DisplayName .. " has no " .. pluralName(machineType) .. " running"
-    end
-
-    local now = os.clock()
-    cooldownUntil[attacker.UserId] = now + SabotageConfig.FREEZE_COOLDOWN
-    shieldUntil[targetUserId]      = now + SabotageConfig.SHIELD_SECONDS
+    local target, reason = SabotageService.checkMove(attacker, targetUserId, machineType, "FREEZE")
+    if not target then return false, reason end
+    recordHit(attacker, targetUserId, "FREEZE")
 
     frozen[targetUserId] = frozen[targetUserId] or {}
     frozen[targetUserId][machineType] = task.delay(SabotageConfig.FREEZE_SECONDS, function()
@@ -277,6 +317,42 @@ function SabotageService.freeze(attacker, targetUserId : number, machineType : s
     getNotificationService().notify(attacker, "Froze " .. target.DisplayName .. "'s "
         .. pluralName(machineType) .. " for " .. SabotageConfig.FREEZE_SECONDS .. "s", "info")
     return true, nil
+end
+
+-- Breaks down every running machine of one type on the target's plot. They
+-- stay broken until the owner repairs each one (the normal repair hold).
+function SabotageService.breakMachines(attacker, targetUserId : number, machineType : string) : (boolean, string?)
+    local target, reason = SabotageService.checkMove(attacker, targetUserId, machineType, "BREAK")
+    if not target then return false, reason end
+    recordHit(attacker, targetUserId, "BREAK")
+
+    -- broken beats frozen: thaw first so the prompt reads "repair"
+    endFreeze(target, machineType)
+    local Pads  = getPadService()
+    local Spawn = getMachineSpawnService()
+    for _, padId in ipairs(Pads.breakMachinesOfType(target, machineType)) do
+        Spawn.updateEfficiencyDisplay(target, padId, Pads.getEfficiency(target, padId))
+    end
+    getMachineService().recalculateIncome(target)
+
+    getNotificationService().notify(target, attacker.DisplayName .. " broke your "
+        .. pluralName(machineType) .. "! Hold E on each to repair it.", "error", 5)
+    getNotificationService().notify(attacker, "Broke " .. target.DisplayName .. "'s "
+        .. pluralName(machineType), "info")
+    return true, nil
+end
+
+-- Someone started holding Break on this owner's machine. Warn the owner
+-- (not more than every BREAK_ALARM_GAP seconds) so they can run over.
+function SabotageService.alarmOwner(attacker, owner, machineType : string)
+    if not SabotageService.checkMove(attacker, owner.UserId, machineType, "BREAK") then return end
+    local now = os.clock()
+    if lastAlarm[owner.UserId] and now - lastAlarm[owner.UserId] < SabotageConfig.BREAK_ALARM_GAP then
+        return
+    end
+    lastAlarm[owner.UserId] = now
+    getNotificationService().notify(owner, attacker.DisplayName .. " is breaking your "
+        .. pluralName(machineType) .. "!", "error", 3)
 end
 
 -- The owner thaws a frozen machine type early (hold E on a frozen machine)

@@ -55,10 +55,16 @@ local ScrapVendorController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.ScrapVendorController)
 local KeyShopController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.KeyShopController)
-local KeyMachineController = require(Players.LocalPlayer
-    .PlayerScripts.Client.Controllers.KeyMachineController)
+local ChaosConsoleController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.ChaosConsoleController)
 local FreezeController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.FreezeController)
+local RivalPromptController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.RivalPromptController)
+local ScrapCounterController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.ScrapCounterController)
+local OverclockController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.OverclockController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -78,6 +84,7 @@ StatueController.init()
 OverdriveController.init()
 
 ProgressionController.init()
+ScrapCounterController.init()   -- the top-right mirror of the level badge
 
 NameplateController.init()
 
@@ -108,6 +115,8 @@ MachineAnimationController.init()
 ScrapVendorController.init()
 KeyShopController.init()
 
--- PvP (both do nothing while SabotageConfig.ENABLED is false)
-KeyMachineController.init()
+-- PvP (these do nothing while SabotageConfig.ENABLED is false)
+ChaosConsoleController.init()
 FreezeController.init()
+RivalPromptController.init()
+OverclockController.init()

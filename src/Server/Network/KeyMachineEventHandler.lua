@@ -3,7 +3,8 @@
 -- them to KeyMachineService. The client only names a key, or a target and a
 -- machine type; every rule (keys owned, cooldown, shields, distance to the
 -- machine) is checked on the server.
--- Actions: REQUEST_STATE, USE_KEY { itemName }, FREEZE { targetUserId, machineType }
+-- Actions: REQUEST_STATE, USE_KEY { itemName }, FREEZE { targetUserId, machineType },
+--          OVERCLOCK { machineType }
 
 local ReplicatedStorage   = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -40,6 +41,11 @@ local actionHandlers = {
         if type(payload.targetUserId) ~= "number" then return end
         if type(payload.machineType) ~= "string" or not MachineConfig[payload.machineType] then return end
         KeyMachineService.freeze(player, payload.targetUserId, payload.machineType)
+    end,
+
+    OVERCLOCK = function(player, payload)
+        if type(payload.machineType) ~= "string" or not MachineConfig[payload.machineType] then return end
+        KeyMachineService.overclock(player, payload.machineType)
     end,
 }
 

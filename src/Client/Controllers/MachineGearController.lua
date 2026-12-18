@@ -15,6 +15,7 @@ local RunService        = game:GetService("RunService")
 local Config            = require(ReplicatedStorage.Shared.Config.MachineAnimConfig)
 local MaintenanceConfig = require(ReplicatedStorage.Shared.Config.MaintenanceConfig)
 local SabotageConfig    = require(ReplicatedStorage.Shared.Config.SabotageConfig)
+local OverclockConfig   = require(ReplicatedStorage.Shared.Config.OverclockConfig)
 
 local MachineGearController = {}
 
@@ -116,6 +117,9 @@ local function refresh()
             local efficiency = model:GetAttribute(Config.EFFICIENCY_ATTRIBUTE) or MaintenanceConfig.STARTING_EFFICIENCY
             local health = math.clamp(efficiency / MaintenanceConfig.STARTING_EFFICIENCY, 0, 1)
             machine.rate = Config.WORN_GEAR_SPEED + (1 - Config.WORN_GEAR_SPEED) * health
+            if model:HasTag(OverclockConfig.TAG) then
+                machine.rate *= OverclockConfig.GEAR_SPEED   -- overclocked: gears race
+            end
             table.insert(nearby, machine)
         end
     end

@@ -1,5 +1,6 @@
 -- SprintController.lua
--- Owns: the local character's walk speed (sprint key, and the ring road boost)
+-- Owns: the local character's walk speed (sprint key, the ring road boost,
+--       and Overclock's boost, which the server sets as the SpeedBoost attribute)
 -- Movement runs on the client: Roblox gives each player physics ownership of
 -- their own character, so WalkSpeed set here is what actually moves them.
 -- It grants nothing of value, so it does not need the server.
@@ -27,7 +28,8 @@ local function applySpeed()
     local humanoid = getHumanoid()
     if not humanoid then return end
     local base = if sprinting then WorldConfig.SPRINT_SPEED else WorldConfig.WALK_SPEED
-    humanoid.WalkSpeed = base * (if onRoad then WorldConfig.ROAD_SPEED_MULTIPLIER else 1)
+    local boost = player:GetAttribute("SpeedBoost") or 1   -- Overclock (OverclockService)
+    humanoid.WalkSpeed = base * (if onRoad then WorldConfig.ROAD_SPEED_MULTIPLIER else 1) * boost
 end
 
 local function isOnRoad(position : Vector3) : boolean
@@ -84,6 +86,7 @@ function SprintController.init()
         character:WaitForChild("Humanoid")
         applySpeed()
     end)
+    player:GetAttributeChangedSignal("SpeedBoost"):Connect(applySpeed)
     task.spawn(watchRoad)
 end
 

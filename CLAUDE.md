@@ -41,7 +41,7 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
 - `src/Server`: `Managers/` (Match, Queue, Plot, Modifier, WinCondition, Event), `Services/`
   (Economy, Machine, MachineSpawn, Pad, Resource, Data, PlayerData, Inventory, Purchase, Shop,
   KeyMachine, Notification, PlotSetup, Statue, Overdrive, MatchStats, Progression, Leaderboard, ScrapCrate, Title,
-  Floor, ScrapVendor, Sabotage,
+  Floor, ScrapVendor, Sabotage, Overclock,
   AnalyticsLogger, PlayerMilestones, Guide, Settings, Museum, StatueHall, BadgeAward, VictoryEffect), `Util/` (SignPlate, CosmeticStore),
   `Network/` (RemoteEvent
   setup and handlers),
@@ -125,9 +125,10 @@ I want to move fast and still keep learning. Do the work, but teach as you go.
   breaking and repairing; `MachineGearController` turns the gears of working machines. Both follow attributes
   that `MachineSpawnService` sets. Looks, limits and the on/off switch are in `MachineAnimConfig`. A new machine
   model needs an entry there (parts that fly off, gears). Scripts inside machine models are removed at spawn.
-- PvP (built, off in the live game until `SabotageConfig.ENABLED` is true): `SabotageService` owns the rules and
-  which machine types are frozen; with PvP on, the Key Machine prompt opens `KeyMachineController` (KEYS and
-  FREEZE tabs) and `FreezeController` draws the ice. Design, limits and the build order: `docs/PVP_SPEC.md`.
+- PvP (built, off in the live game until `SabotageConfig.ENABLED` is true): `SabotageService` owns the rules,
+  Freeze and Break. Players see the plot's `KeyMachine` part as the Chaos Console; with PvP on its prompt opens
+  `ChaosConsoleController` (KEYS, FREEZE and OVERCLOCK tabs; Overclock is `OverclockService`). `FreezeController` draws the ice, `RivalPromptController`
+  shows the Break prompt only on rivals' machines, and Hard bots attack too. Design: `docs/PVP_SPEC.md`.
 - Statue Hall: `tools/generators/BuildStatueHall.lua` builds `workspace.StatueHallScenery` on the
   south side of the east corridor (mirrors the museum). `StatueHallService` fills its pedestals at
   server start from `StatueConfig` (rarest on the dais) and puts the statue shop prompt on
