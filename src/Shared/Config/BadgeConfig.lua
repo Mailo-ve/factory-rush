@@ -21,9 +21,9 @@ return {
         { id = "FirstVictory",  badgeId = 2813072480345757, rule = { kind = "wins", amount = 1 } },
         { id = "HeavyIndustry", badgeId = 427585186676352, rule = { kind = "milestone", name = "machineBought", machineType = "Fabricator" } },
         { id = "HotStreak",     badgeId = 3771780493392232, rule = { kind = "winStreak", amount = 3 } },
-        { id = "ChaosEngineer", badgeId = false, rule = { kind = "milestone", name = "keyUsed" } },
-        { id = "ShiftBoss",     badgeId = false, rule = { kind = "wins", amount = 10 } },
-        { id = "Veteran",       badgeId = false, rule = { kind = "level", amount = 25 } },
+        { id = "ChaosEngineer", badgeId = 15127982101091, rule = { kind = "milestone", name = "keyUsed" } },
+        { id = "ShiftBoss",     badgeId = 1640372937292308, rule = { kind = "wins", amount = 10 } },
+        { id = "Veteran",       badgeId = 2023622003209313, rule = { kind = "level", amount = 25 } },
     },
 
     -- Roblox calls can fail for a moment, so each award is tried a few times
