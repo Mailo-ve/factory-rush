@@ -65,12 +65,12 @@ local function build()
     local amount = UITheme.label(panel, "Amount", "0", FONTS.number, 30, COLORS.amber)
     amount.Position = UDim2.new(0, HEIGHT, 0, 6)
     amount.Size = UDim2.new(1, -HEIGHT - 10, 0, 32)
-    amount.TextXAlignment = Enum.TextXAlignment.Right
+    amount.TextXAlignment = Enum.TextXAlignment.Center
 
     local unit = UITheme.label(panel, "Unit", DailyRewardConfig.CURRENCY_NAME:upper(), FONTS.header, 16, COLORS.subtext)
     unit.Position = UDim2.new(0, HEIGHT, 0, 38)
     unit.Size = UDim2.new(1, -HEIGHT - 10, 0, 18)
-    unit.TextXAlignment = Enum.TextXAlignment.Right
+    unit.TextXAlignment = Enum.TextXAlignment.Center
 
     ui = { gui = gui, panel = panel, amount = amount, iconBox = iconBox }
 end

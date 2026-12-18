@@ -52,4 +52,6 @@ return {
     ICE_OUTLINE   = Color3.fromRGB(235, 250, 255),
     ICE_FILL      = 0.55,             -- Highlight fill transparency (0 solid, 1 none)
     FROST_RATE    = 14,               -- frost particles a second on a frozen machine
+    SHARDS_MACHINE   = 9,         -- ice crystals around a frozen machine (client-only parts)
+    SHARDS_CHARACTER = 5,
 }
