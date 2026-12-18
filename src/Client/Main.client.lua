@@ -55,6 +55,10 @@ local ScrapVendorController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.ScrapVendorController)
 local KeyShopController = require(Players.LocalPlayer
     .PlayerScripts.Client.Controllers.KeyShopController)
+local KeyMachineController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.KeyMachineController)
+local FreezeController = require(Players.LocalPlayer
+    .PlayerScripts.Client.Controllers.FreezeController)
 
 -- Build all UI elements before anything tries to reference them
 UIBuilder.build()
@@ -103,3 +107,7 @@ MachineAnimationController.init()
 
 ScrapVendorController.init()
 KeyShopController.init()
+
+-- PvP (both do nothing while SabotageConfig.ENABLED is false)
+KeyMachineController.init()
+FreezeController.init()

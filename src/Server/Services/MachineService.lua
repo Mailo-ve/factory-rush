@@ -35,6 +35,9 @@ end
 local function getOverdriveService()
     return require(ServerScriptService.Server.Services.OverdriveService)
 end
+local function getSabotageService()
+    return require(ServerScriptService.Server.Services.SabotageService)
+end
 
 local MachineService = {}
 
@@ -98,16 +101,22 @@ function MachineService.recalculateIncome(player : Player)
     if not machines then return end
 
     local PadService      = getPadService()
+    local Sabotage        = getSabotageService()
+    -- a machine type frozen by PvP earns nothing until it thaws
+    local function efficiencyOf(machineType : string) : number
+        if Sabotage.isFrozen(player, machineType) then return 0 end
+        return PadService.getAverageEfficiency(player, machineType) / 100
+    end
 
     local harvesterIncome = 0
     if machines.Harvester then
-        local efficiency = PadService.getAverageEfficiency(player, "Harvester") / 100
+        local efficiency = efficiencyOf("Harvester")
         local modifier    = getIncomeMultiplier(player, "Harvester")
         harvesterIncome    = machines.Harvester:getSelfIncome() * efficiency * modifier
     end
 
     local harvesterMultiplier = 1.0
-    if machines.Assembler then
+    if machines.Assembler and not Sabotage.isFrozen(player, "Assembler") then
         harvesterMultiplier = machines.Assembler:getHarvesterMultiplier()
     end
 
@@ -115,7 +124,7 @@ function MachineService.recalculateIncome(player : Player)
 
     local assemblerIncome = 0
     if machines.Assembler then
-        local efficiency = PadService.getAverageEfficiency(player, "Assembler") / 100
+        local efficiency = efficiencyOf("Assembler")
         local modifier    = getIncomeMultiplier(player, "Assembler")
         assemblerIncome    = machines.Assembler:getSelfIncome() * efficiency * modifier
     end
@@ -124,7 +133,7 @@ function MachineService.recalculateIncome(player : Player)
 
     local compoundBonus = 0
     if machines.Fabricator then
-        local efficiency  = PadService.getAverageEfficiency(player, "Fabricator") / 100
+        local efficiency  = efficiencyOf("Fabricator")
         local modifier     = getIncomeMultiplier(player, "Fabricator")
         local compoundRate = machines.Fabricator:getCompoundRate() * efficiency * modifier
         compoundBonus       = baseIncome * compoundRate
@@ -252,6 +261,12 @@ function MachineService.serviceMachine(
     player : Player,
     padId  : string
 ) : (boolean, string?)
+    -- on a machine frozen by PvP the same hold thaws its whole type instead
+    local machineType = getPadService().getPadMachineType(player, padId)
+    if machineType and getSabotageService().thaw(player, machineType) then
+        return true, nil
+    end
+
     local ok = getPadService().serviceMachine(player, padId)
     if not ok then
         return false, "pad not found or not active: " .. tostring(padId)

@@ -36,6 +36,7 @@ return {
         description  = "The factory floor is electrified! Get to a pad or machine immediately.",
         duration     = 30,
         respawnGrace = 4,
+        hazard       = true,   -- can kill: PvP skips freezing characters around it
     },
     {
         id          = "FactoryEvacuation",
@@ -47,6 +48,7 @@ return {
         lockdownTime   = LOCKDOWN_TIME,
         duration       = EVACUATE_TIME + LOCKDOWN_TIME,
         respawnGrace   = 4,    -- seconds after respawning before you can be killed again
+        hazard         = true, -- can kill: PvP skips freezing characters around it
         safeZoneHeight = 30,   -- how far above/below the part still counts as inside (jumping)
         blinkInterval  = 0.4,  -- seconds between green/red flashes of the zone outline
     },

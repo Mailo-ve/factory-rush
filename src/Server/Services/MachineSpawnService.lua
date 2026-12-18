@@ -3,7 +3,7 @@
 -- Runs server-side so all players see changes simultaneously
 -- Exposes: initPlayer, removePlayer, spawnMachine,
 --          setMachineActive, updateUpgraded, updateEfficiencyDisplay,
---          despawnMachine
+--          setFrozen, despawnMachine
 -- Does not: calculate income, manage pad states, handle purchases,
 --           know game rules, look up plot models itself
 -- CHANGED: active machines are now cloned from real multi-part models
@@ -23,6 +23,7 @@ local SoundConfig       = require(ReplicatedStorage.Shared.Config.SoundConfig)
 local SoundPlayer       = require(ReplicatedStorage.Shared.Util.SoundPlayer)
 local MachineLook       = require(ReplicatedStorage.Shared.Util.MachineLook)
 local MachineAnimConfig = require(ReplicatedStorage.Shared.Config.MachineAnimConfig)
+local SabotageConfig    = require(ReplicatedStorage.Shared.Config.SabotageConfig)
 
 local MachineSpawnService = {}
 
@@ -52,7 +53,10 @@ end
 -- draw the repair. Display only: the repair itself is still the SERVICE request.
 local function watchRepairHold(owner : Player, model : Model, prompt : ProximityPrompt)
     prompt.PromptButtonHoldBegan:Connect(function(who)
-        if who == owner and model:GetAttribute(MachineAnimConfig.BROKEN_ATTRIBUTE) then
+        -- a frozen machine's hold is a thaw, not a repair
+        if who == owner and model:GetAttribute(MachineAnimConfig.BROKEN_ATTRIBUTE)
+            and not model:HasTag(SabotageConfig.FROZEN_TAG)
+        then
             model:SetAttribute(MachineAnimConfig.REPAIRING_ATTRIBUTE, true)
         end
     end)
@@ -174,6 +178,11 @@ function MachineSpawnService.setMachineActive(
     local pad   = getPadPart(player.UserId, padId)
     if not model or not pad then return end
     model:SetAttribute(MachineAnimConfig.BUILD_TIME_ATTRIBUTE, nil)
+    -- finished while its type is frozen by PvP: it joins the freeze
+    local SabotageService = require(game:GetService("ServerScriptService").Server.Services.SabotageService)
+    if SabotageService.isFrozen(player, machineType) then
+        model:AddTag(SabotageConfig.FROZEN_TAG)
+    end
 
     -- Service prompt (E) — quick, resets efficiency, no menu
     local servicePrompt                 = Instance.new("ProximityPrompt")
@@ -262,8 +271,14 @@ function MachineSpawnService.updateEfficiencyDisplay(
     local prompt = model.PrimaryPart:FindFirstChild("ServicePrompt")
     if prompt then
         local rounded = math.floor(efficiency + 0.5)
+        prompt.ActionText = "Service"
 
-        if efficiency <= MaintenanceConfig.BREAKDOWN_EFFICIENCY then
+        if model:HasTag(SabotageConfig.FROZEN_TAG) then
+            -- PvP freeze: the same hold thaws it (MachineService.serviceMachine)
+            prompt.ActionText   = "Thaw"
+            prompt.ObjectText   = "Frozen — hold to thaw"
+            prompt.HoldDuration = SabotageConfig.THAW_HOLD_SECONDS
+        elseif efficiency <= MaintenanceConfig.BREAKDOWN_EFFICIENCY then
             prompt.ObjectText   = "Broken down — hold to repair"
             prompt.HoldDuration = MaintenanceConfig.BROKEN_HOLD_DURATION
         elseif efficiency < MaintenanceConfig.WARNING_THRESHOLD then
@@ -291,6 +306,30 @@ function MachineSpawnService.updateEfficiencyDisplay(
     end
     -- an unchanged attribute is not sent again, so this is cheap every tick
     model:SetAttribute(MachineAnimConfig.EFFICIENCY_ATTRIBUTE, math.floor(efficiency + 0.5))
+end
+
+-- Tags (or untags) every built machine of one type as frozen. Clients draw
+-- the ice on the tag; the Service prompt turns into Thaw while it is on.
+function MachineSpawnService.setFrozen(player, machineType : string, isFrozen : boolean)
+    local data = playerData[player.UserId]
+    if not data then return end
+
+    for padId, model in pairs(data.parts) do
+        if padId:match(PlotConfig.PAD_NAME_PATTERN) == machineType
+            and model:IsA("Model")
+            and model:GetAttribute(MachineAnimConfig.BUILD_TIME_ATTRIBUTE) == nil   -- still being built
+        then
+            if isFrozen then
+                model:AddTag(SabotageConfig.FROZEN_TAG)
+                model:SetAttribute(MachineAnimConfig.REPAIRING_ATTRIBUTE, false)
+            else
+                model:RemoveTag(SabotageConfig.FROZEN_TAG)
+            end
+            local efficiency = model:GetAttribute(MachineAnimConfig.EFFICIENCY_ATTRIBUTE)
+                or MaintenanceConfig.STARTING_EFFICIENCY
+            MachineSpawnService.updateEfficiencyDisplay(player, padId, efficiency)
+        end
+    end
 end
 
 -- Destroys a machine model and re-enables the pad's ProximityPrompt

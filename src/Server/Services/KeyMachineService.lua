@@ -1,7 +1,11 @@
 -- KeyMachineService.lua
 -- Owns: each plot's key machine — the in-world device players use keys
 --       on — including its prompt text and what using it does
--- Exposes: init, setupForPlayer, removePlayer
+-- Exposes: init, setupForPlayer, removePlayer, sendState, useKey,
+--          useKeyFromWindow, freeze
+-- With PvP on (SabotageConfig.ENABLED) the prompt opens the Key Machine
+-- window (KeyMachineController); requests come back through
+-- KeyMachineEventHandler. With PvP off it uses the next key straight away.
 -- Doesn't know what any key does — ItemConfig's effect field says that.
 -- Any ItemConfig entry with usedAt = "KeyMachine" works here.
 
@@ -10,6 +14,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local PlotConfig  = require(ReplicatedStorage.Shared.Config.PlotConfig)
+local SabotageConfig = require(ReplicatedStorage.Shared.Config.SabotageConfig)
+local KeyMachineEvent = ReplicatedStorage.Shared.RemoteEvents.KeyMachineEvent
 local AnalyticsLogger = require(ServerScriptService.Server.Services.AnalyticsLogger)
 local PlayerMilestones = require(ServerScriptService.Server.Services.PlayerMilestones)
 
@@ -22,6 +28,9 @@ end
 local function getEventManager()
     return require(ServerScriptService.Server.Managers.EventManager)
 end
+local function getSabotageService()
+    return require(ServerScriptService.Server.Services.SabotageService)
+end
 
 local KeyMachineService = {}
 
@@ -30,7 +39,7 @@ local KEY_MACHINE_USE   = "KeyMachine"   -- matches ItemConfig's usedAt
 
 local NUMBER_WORDS = { "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten" }
 
-local machines = {}   -- [userId] = { prompt = ProximityPrompt }
+local machines = {}   -- [userId] = { prompt = ProximityPrompt, host = Attachment }
 
 -- effect.type → function(effect) returning true if it worked
 local EFFECT_HANDLERS = {
@@ -80,46 +89,119 @@ local function refresh(player : Player)
     end
 end
 
-local function onTriggered(triggeringPlayer : Player, owner : Player)
-    local Notify = getNotificationService()
-
-    if triggeringPlayer ~= owner then
-        Notify.notify(triggeringPlayer, "This isn't your key machine.", "error")
-        return
-    end
-
+-- Uses one key. itemName picks which; nil uses the first one they own.
+-- Returns true if a key was used.
+function KeyMachineService.useKey(owner : Player, itemName : string?) : boolean
+    local Notify    = getNotificationService()
     local Inventory = getInventoryService()
 
-    local itemName = nil
-    for _, name in ipairs(getKeyItems()) do
-        if Inventory.getItemCount(owner, name) > 0 then
-            itemName = name
-            break
+    if itemName == nil then
+        for _, name in ipairs(getKeyItems()) do
+            if Inventory.getItemCount(owner, name) > 0 then
+                itemName = name
+                break
+            end
         end
     end
 
-    if not itemName then
+    if not itemName or Inventory.getItemCount(owner, itemName) <= 0 then
         Notify.notify(owner, "You have no Keys!", "error")
-        return
+        return false
     end
 
     local effect  = ItemConfig[itemName].effect
     local handler = EFFECT_HANDLERS[effect.type]
     if not handler then
         warn("KeyMachineService: no handler for effect type: " .. tostring(effect.type))
-        return
+        return false
     end
 
     -- Consume first so a double-trigger can't spend one key twice,
     -- then refund if the effect couldn't actually happen
-    if not Inventory.consumeItem(owner, itemName) then return end
+    if not Inventory.consumeItem(owner, itemName) then return false end
 
     if handler(effect) then
         AnalyticsLogger.keyUsed(owner, effect.type)
         PlayerMilestones.fire("keyUsed", owner)
+        return true
+    end
+    Inventory.grantItem(owner, itemName, 1)
+    Notify.notify(owner, "The key machine isn't responding right now.", "error")
+    return false
+end
+
+-- True when the player stands at their own key machine. Window requests
+-- check this, so the window only works where the prompt is.
+local function isAtMachine(player : Player) : boolean
+    local machine   = machines[player.UserId]
+    local character = player.Character
+    local root      = character and character:FindFirstChild("HumanoidRootPart")
+    if not machine or not machine.host.Parent or not root then return false end
+    return (root.Position - machine.host.WorldPosition).Magnitude <= SabotageConfig.KEY_MACHINE_RANGE
+end
+
+-- Sends the window everything it shows. open: also open the window.
+function KeyMachineService.sendState(player : Player, open : boolean?)
+    if not machines[player.UserId] then return end
+    local Inventory = getInventoryService()
+    local Sabotage  = getSabotageService()
+
+    local keys = {}
+    for _, itemName in ipairs(getKeyItems()) do
+        local item = ItemConfig[itemName]
+        table.insert(keys, {
+            id          = itemName,
+            name        = item.name,
+            description = item.description,
+            count       = Inventory.getItemCount(player, itemName),
+        })
+    end
+
+    KeyMachineEvent:FireClient(player, {
+        action   = "STATE",
+        open     = open == true,
+        keys     = keys,
+        cooldown = Sabotage.getCooldownLeft(player),
+        lock     = Sabotage.getLockLeft(),
+        targets  = Sabotage.getTargets(player),
+    })
+end
+
+-- A USE_KEY request from the window
+function KeyMachineService.useKeyFromWindow(player : Player, itemName : string)
+    if not isAtMachine(player) then
+        getNotificationService().notify(player, "Stand at your Key Machine to use it.", "error")
+        return
+    end
+    if KeyMachineService.useKey(player, itemName) then
+        getNotificationService().notify(player, "Key used. Brace yourself!", "info")
+    end
+    KeyMachineService.sendState(player)
+end
+
+-- A FREEZE request from the window
+function KeyMachineService.freeze(player : Player, targetUserId : number, machineType : string)
+    if not SabotageConfig.ENABLED then return end
+    if not isAtMachine(player) then
+        getNotificationService().notify(player, "Stand at your Key Machine to use it.", "error")
+        return
+    end
+    local ok, reason = getSabotageService().freeze(player, targetUserId, machineType)
+    if not ok then
+        getNotificationService().notify(player, reason or "Can't freeze right now", "error")
+    end
+    KeyMachineService.sendState(player)
+end
+
+local function onTriggered(triggeringPlayer : Player, owner : Player)
+    if triggeringPlayer ~= owner then
+        getNotificationService().notify(triggeringPlayer, "This isn't your key machine.", "error")
+        return
+    end
+    if SabotageConfig.ENABLED then
+        KeyMachineService.sendState(owner, true)
     else
-        Inventory.grantItem(owner, itemName, 1)
-        Notify.notify(owner, "The key machine isn't responding right now.", "error")
+        KeyMachineService.useKey(owner)
     end
 end
 
@@ -160,7 +242,7 @@ function KeyMachineService.setupForPlayer(player : Player, plotModel : Model)
 
     local prompt                 = Instance.new("ProximityPrompt")
     prompt.Name                   = "KeyMachinePrompt"
-    prompt.ActionText              = "Insert Key"
+    prompt.ActionText              = SabotageConfig.ENABLED and "Open" or "Insert Key"
     prompt.ObjectText               = formatKeyCount(getTotalKeys(player))
     prompt.KeyboardKeyCode           = Enum.KeyCode.E
     prompt.MaxActivationDistance      = PlotConfig.KEY_MACHINE_PROMPT_DISTANCE
@@ -172,7 +254,7 @@ function KeyMachineService.setupForPlayer(player : Player, plotModel : Model)
         onTriggered(triggeringPlayer, player)
     end)
 
-    machines[player.UserId] = { prompt = prompt }
+    machines[player.UserId] = { prompt = prompt, host = host }
 end
 
 function KeyMachineService.removePlayer(player : Player)

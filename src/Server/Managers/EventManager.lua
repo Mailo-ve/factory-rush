@@ -446,7 +446,7 @@ local function announceAndActivate(event)
         -- the moment it hits (clients play the event's own sound)
         MatchEvent:FireAllClients({ action = "EVENT_STARTED", eventId = event.id })
     end)
-    pendingThreads[thread] = true
+    pendingThreads[thread] = event   -- the event, so isHazardNear can see what is coming
 end
 
 -- ─────────────────────────────────────────
@@ -495,6 +495,18 @@ function EventManager.stopEvents()
     for _, instance in pairs(activeEvents) do
         endInstance(instance, true)
     end
+end
+
+-- True while an event that can kill (EventConfig hazard) is announced or
+-- running. PvP checks this so a character freeze never causes a death.
+function EventManager.isHazardNear() : boolean
+    for _, event in pairs(pendingThreads) do
+        if event.hazard then return true end
+    end
+    for _, instance in pairs(activeEvents) do
+        if instance.event.hazard then return true end
+    end
+    return false
 end
 
 -- Triggers one specific event by id. Returns false if events aren't

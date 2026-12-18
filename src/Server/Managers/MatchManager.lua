@@ -20,6 +20,7 @@ local EconomyService        = require(ServerScriptService.Server.Services.Econom
 local MachineService        = require(ServerScriptService.Server.Services.MachineService)
 local MatchStatsService     = require(ServerScriptService.Server.Services.MatchStatsService)
 local OverdriveService      = require(ServerScriptService.Server.Services.OverdriveService)
+local SabotageService       = require(ServerScriptService.Server.Services.SabotageService)
 local PlotManager           = require(ServerScriptService.Server.Managers.PlotManager)
 local WinConditionManager   = require(ServerScriptService.Server.Managers.WinConditionManager)
 
@@ -219,6 +220,7 @@ local function cleanupPlayer(player : Player, isWinner : boolean, finished : boo
     getKeyMachineService().removePlayer(player)
     StatueService.release(player)
     OverdriveService.removePlayer(player)
+    SabotageService.removePlayer(player)
     activePlayers[player.UserId] = nil
 end
 
@@ -238,6 +240,7 @@ local function endMatch(winnerPlayer : Player?)
     WinConditionManager.stopChecking()
     ModifierManager.clearModifier()
     StatueService.stopReveals()   -- no statue appears after the match is over
+    SabotageService.clearAll()    -- thaw everything and let frozen characters go
 
     if matchTimerThread and coroutine.running() ~= matchTimerThread then
         task.cancel(matchTimerThread)
@@ -337,6 +340,7 @@ local function startMatch(players : {Player})
     transitionTo(GameState.PLAYING, players)
 
     MatchStatsService.begin(players)   -- every economy exists by now
+    SabotageService.beginMatch(players)   -- starts the PvP lock clock
     getProgressionService().beginMatch(players)   -- starts the minutes-played clock
     for _, player in ipairs(players) do
         PlayerMilestones.fire("matchStarted", player)

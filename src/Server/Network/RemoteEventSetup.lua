@@ -46,6 +46,7 @@ ensureRemoteEvent(remoteEvents, "FloorEvent")
 ensureRemoteEvent(remoteEvents, "VictoryEffectEvent")
 ensureRemoteEvent(remoteEvents, "VendorEvent")
 ensureRemoteEvent(remoteEvents, "ShopEvent")
+ensureRemoteEvent(remoteEvents, "KeyMachineEvent")
 
 print("RemoteEventSetup: all RemoteEvents ready")
 

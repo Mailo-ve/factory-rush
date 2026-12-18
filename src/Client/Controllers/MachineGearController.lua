@@ -14,6 +14,7 @@ local RunService        = game:GetService("RunService")
 
 local Config            = require(ReplicatedStorage.Shared.Config.MachineAnimConfig)
 local MaintenanceConfig = require(ReplicatedStorage.Shared.Config.MaintenanceConfig)
+local SabotageConfig    = require(ReplicatedStorage.Shared.Config.SabotageConfig)
 
 local MachineGearController = {}
 
@@ -107,7 +108,9 @@ local function refresh()
     for model, machine in pairs(machines) do
         local near = model:IsDescendantOf(workspace) and model.PrimaryPart ~= nil
             and (model.PrimaryPart.Position - camera.CFrame.Position).Magnitude < Config.GEAR_DISTANCE
-        if near and not machine.paused and not model:GetAttribute(Config.BROKEN_ATTRIBUTE) then
+        if near and not machine.paused and not model:GetAttribute(Config.BROKEN_ATTRIBUTE)
+            and not model:HasTag(SabotageConfig.FROZEN_TAG)   -- PvP freeze: gears stop dead
+        then
             machine.gears = collectGears(model)
             -- a worn machine visibly struggles
             local efficiency = model:GetAttribute(Config.EFFICIENCY_ATTRIBUTE) or MaintenanceConfig.STARTING_EFFICIENCY
