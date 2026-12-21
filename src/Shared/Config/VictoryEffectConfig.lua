@@ -12,9 +12,9 @@
 local RunService = game:GetService("RunService")
 
 return {
-    -- Master switch. On in Studio for testing, off in the live game.
-    -- Change to true to release victory effects.
-    ENABLED = RunService:IsStudio(),
+    -- Master switch. Released 2026-12-21. Set to RunService:IsStudio() to
+    -- turn the effects off in the live game again.
+    ENABLED = true,
 
     -- Seconds the effect has the screen before the results open. The end of
     -- the match gets this much longer, so nobody loses time on the results.
